@@ -1,18 +1,20 @@
-# A verification tool for Dart and Flutter
+# Throwback
 
-**Project plan.** `dart-verification` is the repository name. The package and command names are open. Only the [search example](examples/stale_search.dart) is executable today.
+**Fail once. Replay at will.**
 
-The goal is to take a bug that appears once in hundreds of runs and turn it into a small, reliable regression test. A developer describes what must stay true. The tool tries inputs and event orders, reduces a failing case, then saves enough information for another developer to replay it.
+Throwback is a planned verification tool for Dart and Flutter. The goal is to turn an intermittent failure into a small regression test. You describe what must stay true. Throwback will try different inputs and event orders, reduce a failing case and save the steps so another developer can replay it.
 
-## Where the projects meet
+**Project status** — You can run the [search example](examples/stale_search.dart) today using only the Dart SDK. The `throwback` package and CLI are planned. Follow the [roadmap](#roadmap) for progress.
+
+## How Throwback works with Dallow
 
 | Question | Owner |
 | --- | --- |
 | Which tests might a change affect? Would those tests catch a mutation or fail on the original bug? | [Dallow’s Fallow roadmap](https://github.com/LeeMatthewHiggins/dallow/issues/77) |
-| Which inputs or event orders break this property? Can I replay the smallest case we found? | This project |
+| Which inputs or event orders break this property? Can I replay the smallest case we found? | Throwback |
 | Who discovers tests, runs assertions and reports the result? | `dart test` or `flutter test` |
 
-Keep separate packages, releases and CI. Neither project requires the other. The projects work together through ordinary regression tests. Once a developer commits the trace and test, [Dallow’s planned regression check](https://github.com/LeeMatthewHiggins/dallow/issues/79) can run them against both revisions. Later, optional [affected-test hints](https://github.com/LeeMatthewHiggins/dallow/issues/78) can help order local runs. Missing or uncertain hints must never skip required tests.
+Throwback and Dallow are independent projects with separate releases and CI. They work together through ordinary regression tests. Once a developer commits the trace and test, [Dallow’s planned regression check](https://github.com/LeeMatthewHiggins/dallow/issues/79) can run them against both revisions. Later, optional [affected-test hints](https://github.com/LeeMatthewHiggins/dallow/issues/78) can help order local runs. Missing or uncertain hints must never skip required tests.
 
 ## First milestone — the last search wins
 
@@ -35,13 +37,13 @@ The [saved case](examples/stale-search.json) is the last row. The fix checks the
 
 ## Roadmap
 
-Start with [the first preview](https://github.com/LeeMatthewHiggins/dart-verification/milestone/1). Each epic below has linked sub-issues and acceptance criteria. Dart and Flutter work can proceed in parallel once the replay format is settled.
+Start with [Throwback’s first preview](https://github.com/LeeMatthewHiggins/throwback/milestone/1). Each epic below has linked sub-issues and acceptance criteria. Dart and Flutter work can proceed in parallel once the replay format is settled.
 
-1. **[Check what we can reuse](https://github.com/LeeMatthewHiggins/dart-verification/issues/1).** Try this example with [temporal_prop](https://pub.dev/packages/temporal_prop) and [its Flutter adapter](https://pub.dev/packages/temporal_prop_flutter). Compare [hegeltest](https://pub.dev/packages/hegeltest) for input generation and shrinking. Record which options can export concrete steps, preserve the same failure during reduction and replay in a fresh process. Prefer an adapter. If an existing package covers the whole workflow, publish a recipe and avoid maintaining another engine.
-2. **[Replay a known failure in Dart](https://github.com/LeeMatthewHiggins/dart-verification/issues/2).** Register a named scenario in `package:test`. Give each run a fresh controller and a fake repository. Save a second trace for the late success. Replay both failures from disk. Check that the fixed implementation passes both. A corrupt trace, missing registration or unconsumed event must fail the run with a clear reason.
-3. **[Discover and shrink](https://github.com/LeeMatthewHiggins/dart-verification/issues/3).** Enumerate the four cases. Then add an unrelated input and reduce the failing run by deleting actions and simplifying values. Accept a reduction only when it is a valid execution that fails the same invariant for the same reason. Keep the original trace if reduction times out. Recheck the result in a new process.
-4. **[Replay in Flutter](https://github.com/LeeMatthewHiggins/dart-verification/issues/4).** Use the same trace in a widget test. Drive text input, complete each fake request and [pump a frame](https://api.flutter.dev/flutter/flutter_test/WidgetTester/pump.html) explicitly. Assert visible text after each completion. Both implementations must match the table. The Dart library must remain usable without a Flutter SDK.
-5. **[Make it a regression test](https://github.com/LeeMatthewHiggins/dart-verification/issues/5).** Provide a small CLI for exploration, replay and saving a reviewed case under `test/regressions/`. Show the exact local replay command on failure. A clean checkout must run saved cases with its usual test command and no global install.
+1. **[Check what we can reuse](https://github.com/LeeMatthewHiggins/throwback/issues/1).** Try this example with [temporal_prop](https://pub.dev/packages/temporal_prop) and [its Flutter adapter](https://pub.dev/packages/temporal_prop_flutter). Compare [hegeltest](https://pub.dev/packages/hegeltest) for input generation and shrinking. Record which options can export concrete steps, preserve the same failure during reduction and replay in a fresh process. Prefer an adapter. If an existing package covers the whole workflow, publish a recipe and avoid maintaining another engine.
+2. **[Replay a known failure in Dart](https://github.com/LeeMatthewHiggins/throwback/issues/2).** Register a named scenario in `package:test`. Give each run a fresh controller and a fake repository. Save a second trace for the late success. Replay both failures from disk. Check that the fixed implementation passes both. A corrupt trace, missing registration or unconsumed event must fail the run with a clear reason.
+3. **[Discover and shrink](https://github.com/LeeMatthewHiggins/throwback/issues/3).** Enumerate the four cases. Then add an unrelated input and reduce the failing run by deleting actions and simplifying values. Accept a reduction only when it is a valid execution that fails the same invariant for the same reason. Keep the original trace if reduction times out. Recheck the result in a new process.
+4. **[Replay in Flutter](https://github.com/LeeMatthewHiggins/throwback/issues/4).** Use the same trace in a widget test. Drive text input, complete each fake request and [pump a frame](https://api.flutter.dev/flutter/flutter_test/WidgetTester/pump.html) explicitly. Assert visible text after each completion. Both implementations must match the table. The Dart library must remain usable without a Flutter SDK.
+5. **[Make it a regression test](https://github.com/LeeMatthewHiggins/throwback/issues/5).** Use the `throwback` CLI to explore scenarios, replay a failure and save a reviewed case under `test/regressions/`. Show the exact local replay command on failure. A clean checkout must run saved cases with its usual test command and no global install.
 
 ## Replay contract
 
@@ -54,7 +56,7 @@ Borrow [Blood’s testing workflow](https://github.com/anomalyco/blood/blob/dev/
 
 ## CI and release criteria
 
-The [preview release epic](https://github.com/LeeMatthewHiggins/dart-verification/issues/6) tracks the checks below.
+The [preview release epic](https://github.com/LeeMatthewHiggins/throwback/issues/6) tracks the checks below.
 
 On every PR, replay saved cases and run a small fixed exploration budget. Keep the existing unit and widget suites. Run larger campaigns nightly, retaining a reduced trace and JSON report on failure. Use the [Dart test event stream](https://github.com/dart-lang/test/blob/master/pkgs/test/doc/json_reporter.md) to link failures to tests.
 
@@ -64,7 +66,7 @@ Before tagging a preview, replay both failures in fresh Dart and Flutter process
 
 ## After the first release
 
-The [next set of experiments](https://github.com/LeeMatthewHiggins/dart-verification/issues/7) builds on the same trace format.
+The [next set of experiments](https://github.com/LeeMatthewHiggins/throwback/issues/7) builds on the same trace format.
 
 - Add property generators, input fuzzing and differential checks against a reference implementation. Prioritise previously failing examples in watch mode.
 - Extend scheduling to virtual timers, cancellation and retries. Try a debounce race in a real Flutter application before expanding the API.

@@ -1,4 +1,4 @@
-// Executable example for the project plan. Requires only the Dart SDK.
+// Throwback replay example. Requires only the Dart SDK.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
