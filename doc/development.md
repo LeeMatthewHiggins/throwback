@@ -40,3 +40,17 @@ codes. Test both output modes in [the CLI suite](../test/cli_test.dart).
 Throwback loads a trusted project entry point and can start a fresh process
 for every failure category. Those processes use Dart’s standard streams
 and perform no automatic update checks or shell configuration changes.
+
+## Refresh the Dallow badge
+
+The README shows the root Dart package’s score. From the repository root,
+run the same Dallow version as CI and commit the SVG if it changes.
+
+```sh
+dart pub global activate dallow 0.5.0
+dart pub global run dallow:dallow analyze . --badge doc/dallow.svg --fail-on warning
+```
+
+CI regenerates the badge and compares it with the committed file. After
+resolving the Flutter example’s dependencies, you can also check both
+packages with `dart pub global run dallow:dallow analyze . -r --fail-on warning`.

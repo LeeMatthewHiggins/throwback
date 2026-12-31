@@ -1,5 +1,9 @@
 # Throwback
 
+[![pub.dev version](https://img.shields.io/pub/v/throwback.svg)](https://pub.dev/packages/throwback)
+[![pub points](https://img.shields.io/pub/points/throwback.svg)](https://pub.dev/packages/throwback/score)
+[![Dallow score](doc/dallow.svg)](https://pub.dev/packages/dallow)
+
 Throwback is a Dart testing library and CLI for turning a failure into a small, repeatable regression test. It is most useful when **the order of events matters**. For example, an old search response might replace a newer result only when the requests finish out of order.
 
 You write a **scenario** that supplies possible inputs or event orders and checks a rule that should always hold. Throwback runs those cases. When a rule fails, the CLI tries to simplify the first failing case in each category and saves its steps as a JSON **trace**. Replay that file against the fix with the same scenario. A Flutter widget test can use it too.

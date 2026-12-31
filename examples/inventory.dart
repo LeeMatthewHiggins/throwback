@@ -45,8 +45,9 @@ Future<void> main() async {
   final broken = await inventoryModel(
     fixed: false,
   ).check(inventory(fixed: false));
-  if (broken.outcome != Outcome.violation)
+  if (broken.outcome != Outcome.violation) {
     throw StateError('Expected underflow');
+  }
   final trace = broken.reproduction!.trace;
   final fixed = inventory(fixed: true);
   final saved = Trace.decode(

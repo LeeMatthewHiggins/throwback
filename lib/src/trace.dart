@@ -37,8 +37,9 @@ Object? _freeze(Object? value, int depth) {
 }
 
 List<Step> _copy(List<Object?> source) {
-  if (source.length > maxTraceSteps)
+  if (source.length > maxTraceSteps) {
     throw const FormatException('Too many steps');
+  }
   final steps = <Step>[];
   for (final (index, step) in source.indexed) {
     if (step is! Step || !_identifier(step['op'])) {
