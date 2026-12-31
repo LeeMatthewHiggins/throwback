@@ -4,3 +4,4 @@ library;
 export 'src/trace.dart';
 export 'src/replay.dart';
 export 'src/explore.dart';
+export 'src/generation.dart';

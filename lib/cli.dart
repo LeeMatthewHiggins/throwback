@@ -299,7 +299,7 @@ final class _Runner {
     final failures = <_Json>[];
     for (final violation in campaign.violations) {
       if (!seen.add(violation.category!)) continue;
-      failures.add(await _reduce(scenario, violation, attempts));
+      failures.add(await _reduce(scenario, violation, attempts, campaign));
     }
     final count = campaign.results.length;
     final broken = campaign.violations.length;
@@ -309,7 +309,8 @@ final class _Runner {
       'scenario': scenario.id,
       'invariant': scenario.invariant,
       'cases': count,
-      'maxCases': limit,
+      'maxCases': campaign.maxCases,
+      if (campaign.seed != null) 'seed': campaign.seed,
       'maxShrinks': attempts,
       'timeoutMs': timeout.inMilliseconds,
       'exhausted': campaign.exhausted,
@@ -329,6 +330,7 @@ final class _Runner {
     Scenario scenario,
     ReplayResult failure,
     int attempts,
+    Campaign campaign,
   ) async {
     final dir = artifactDirectory();
     final original = writeTrace(dir, 'original.json', failure.trace);
@@ -349,6 +351,10 @@ final class _Runner {
       'original': original.path,
       'reduced': reduced.path,
       'originalSteps': failure.trace.steps.length,
+      if (campaign.seed != null) ...{
+        'seed': campaign.seed,
+        'maxCases': campaign.maxCases,
+      },
       'originalStep': failure.step,
       'timeoutMs': timeout.inMilliseconds,
       'attempts': reduction.attempts,

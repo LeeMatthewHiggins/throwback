@@ -12,6 +12,8 @@ final class Campaign {
     this.exhausted,
     this._reason,
     Set<String> requiredCoverage,
+    this.maxCases,
+    this.seed,
   ) : results = List.unmodifiable(cases),
       checks = cases.fold(0, (total, result) => total + result.checks),
       coverage = Set.unmodifiable(cases.expand((result) => result.coverage)) {
@@ -19,6 +21,10 @@ final class Campaign {
   }
 
   final List<ReplayResult> results;
+  final int maxCases;
+
+  /// The generation seed, or null for a caller-supplied list of cases.
+  final int? seed;
   final bool exhausted;
   final int checks;
   final Set<String> coverage;
@@ -44,8 +50,24 @@ final class Campaign {
   }
 }
 
-/// Try at most [maxCases] cases. The generator is read one item ahead to
-/// distinguish exhaustion from a sample. It must not block or perform I/O.
+String? _sourceError(Scenario scenario) {
+  if (scenario.cases == null && scenario.samples == null) {
+    return 'No cases registered';
+  }
+  if (scenario.cases != null && scenario.samples != null) {
+    return 'Choose either cases or samples';
+  }
+  return null;
+}
+
+void _validateBudget(int maxCases, Duration timeout) {
+  if (timeout.isNegative) throw ArgumentError.value(timeout, 'timeout');
+  if (maxCases < 1) throw ArgumentError.value(maxCases, 'maxCases');
+}
+
+/// Try at most [maxCases] cases. A finite list is read one item ahead to
+/// distinguish exhaustion from a sample. Seeded cases are always a sample.
+/// The generator must not block or perform I/O.
 /// [requireCheck] applies to each case. Coverage is measured across cases.
 Future<Campaign> explore(
   Scenario scenario, {
@@ -53,20 +75,34 @@ Future<Campaign> explore(
   bool requireCheck = false,
   Duration timeout = defaultTimeout,
 }) async {
-  if (timeout.isNegative) throw ArgumentError.value(timeout, 'timeout');
-  if (maxCases < 1) throw ArgumentError.value(maxCases, 'maxCases');
+  _validateBudget(maxCases, timeout);
   final results = <ReplayResult>[];
+  final samples = scenario.samples;
   if (!scenario.hasValidCoverage) {
-    return Campaign._(results, false, 'Invalid coverage declaration', const {});
+    return Campaign._(
+      results,
+      false,
+      'Invalid coverage declaration',
+      const {},
+      maxCases,
+      samples?.seed,
+    );
   }
   final requiredCoverage = Set<String>.of(scenario.requiredCoverage);
-  Campaign finish(bool exhausted, [String? reason]) =>
-      Campaign._(results, exhausted, reason, requiredCoverage);
+  Campaign finish(bool exhausted, [String? reason]) => Campaign._(
+    results,
+    exhausted,
+    reason,
+    requiredCoverage,
+    maxCases,
+    samples?.seed,
+  );
 
-  final generate = scenario.cases;
-  if (generate == null) return finish(false, 'No cases registered');
+  final error = _sourceError(scenario);
+  if (error != null) return finish(false, error);
   try {
-    for (final steps in generate()) {
+    final cases = samples?.generate(maxCases) ?? scenario.cases!();
+    for (final steps in cases) {
       if (results.length == maxCases) return finish(false);
       final result = await replay(
         scenario,
@@ -82,7 +118,7 @@ Future<Campaign> explore(
   } on Object catch (error) {
     return finish(false, 'Invalid generator output (${error.runtimeType})');
   }
-  return finish(true, results.isEmpty ? 'No cases generated' : null);
+  return finish(samples == null, results.isEmpty ? 'No cases generated' : null);
 }
 
 final class Reduction {
