@@ -1,0 +1,77 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:temporal_prop/temporal_prop.dart';
+
+import 'search.dart';
+
+TemporalGenerator<Search> generator(bool guarded, bool fail, String order) =>
+    TemporalGenerator<Search>(
+      name: 'search',
+      create: (_, fuzz) => Search(fuzz, guarded),
+      actions: [
+        PbtAction.sync('noop', (_) {}),
+        PbtAction.sync('failA', (s) => s.failA = true),
+        PbtAction.sync(
+          'startA',
+          (s) => unawaited(s.start('A')),
+          guard: (s) => !s.aStarted && !s.bStarted,
+        ),
+        PbtAction.sync(
+          'startB',
+          (s) => unawaited(s.start('B')),
+          guard: (s) => s.aStarted && !s.bStarted,
+        ),
+        for (final id in ['A', 'B'])
+          PbtAction(
+            name: 'end$id',
+            run: (s, _, _) => s.complete(id),
+            guard: (s) => s.fuzz.pendingLabels.contains(id),
+          ),
+      ],
+      initialPrefixes: [
+        [
+          0,
+          if (fail) 1,
+          2,
+          3,
+          for (final id in order.split('')) id == 'A' ? 4 : 5,
+        ],
+      ],
+    );
+
+Future<void> main(List<String> args) async {
+  final file = File('witness.json');
+  if (args.contains('replay')) {
+    final trace = TemporalCounterexampleRecord.fromJsonString(
+      file.readAsStringSync(),
+    );
+    for (final guarded in [false, true]) {
+      final result = await replayCounterexample(
+        generator(guarded, true, 'BA'),
+        trace,
+      );
+      final reason = result?.reason ?? 'pass';
+      print('Temporal replay guarded=$guarded result=$reason');
+      verify(reason, guarded ? 'pass' : 'stale-success');
+    }
+    return;
+  }
+  await matrix((guarded, fail, order, shrink) async {
+    final result = await runTemporalGenerator(
+      generator(guarded, fail, order),
+      runs: 1,
+      maxSteps: 1,
+      seed: 123,
+      shrink: shrink,
+    );
+    final record = result.counterexample;
+    if (!guarded && fail && order == 'BA' && shrink && record != null) {
+      file.writeAsStringSync(record.toJsonString());
+      print(
+        'Temporal steps ${record.originalStepCount} -> ${record.steps.length}',
+      );
+    }
+    return record?.reason ?? 'pass';
+  });
+}

@@ -12,11 +12,34 @@ finishes first. If A finishes late, it can [hide B behind an error](../examples/
 or [replace B with stale data](../examples/stale-success.json). A shorter trace that switches
 between these failures can point a developer at the wrong fix.
 
-## What we tested
+## Reproduce the comparison
 
-We ran isolated probes on macOS arm64 with Dart 3.12.2, Flutter 3.44.4 and seed 123.
-All three packages below use the MIT license. The probes used synthetic data and controlled
-futures. The experiment code was temporary.
+From the Throwback checkout, use Bash and Dart 3.11 or later. We ran these
+probes on macOS arm64 with Dart 3.12.2, Flutter 3.44.4 and seed 123.
+
+```sh
+bash tool/probes/run.sh temporal
+bash tool/probes/run.sh flutter
+bash tool/probes/run.sh hegel
+```
+
+The [runner](../tool/probes/run.sh) creates separate temporary packages from
+the [probe sources](../tool/probes). It prints their location and leaves the
+generated lockfiles and counterexamples there for inspection. Run
+`bash tool/probes/run.sh all --offline` if the SDKs and dependencies are
+already cached. The three packages use the MIT license. None is required
+to use Throwback.
+
+The Flutter probe needs Flutter 3.38.1 or later. The Hegel probe runs a
+native engine supplied by hegeltest. Its bundled targets include Apple
+silicon and Linux x64 and arm64. The Bash script has only been tested on
+macOS. Skip individual probes if a required runtime is unavailable.
+
+## What we observed
+
+These are checks of specific synthetic examples. The runner exits successfully
+when the bugs, category changes and guarded controls match the observations
+below. A printed `RunStatus.failed` is expected for broken Hegel runs.
 
 For both temporal packages we supplied action sequences for the two completion orders
 and both possible outcomes of A. Each sequence included an irrelevant action. A separate
@@ -32,13 +55,19 @@ With a request guard, all four passed.
 - **[temporal_prop_flutter 0.1.3](https://pub.dev/packages/temporal_prop_flutter/versions/0.1.3)**.
   We ran the same controller with `runWidgetPropertyTest` and `WidgetTester.pump`.
   Shrinking changed the stale error to a stale success in four actions, down from six.
-  The exported minimum listed action names. We did not test a fresh-process replay
-  of that Flutter export.
+  The original experiment stopped at export. The checked-in probe also starts a
+  second `flutter test` process and supplies the exported `minimalSteps` action
+  names as an initial prefix. It reproduced the stale success and passed with
+  the guard. This tests our prefix adapter and controller. We did not test a
+  complete scheduler recording or rendered widget state here.
 - **[hegeltest 0.12.0](https://pub.dev/packages/hegeltest/versions/0.12.0)**.
   We used the bundled native engine and `HegelRunner` to generate two booleans for
-  completion order and outcome, plus an unrelated integer. Both bugs threw from one
-  location. The first failure was a stale error. The saved reproduction blob replayed
-  a stale success in a new process and passed with the guard.
+  completion order and outcome, plus an unrelated integer. We completed two
+  futures explicitly and represented the error as a string. Both bugs threw
+  from one location. The first failure was a stale error. The saved reproduction
+  blob replayed a stale success in a new process and passed with the guard.
+  We tested the native runner directly and did not export its choices as a
+  Throwback trace.
 
 ## What this means for Throwback
 
