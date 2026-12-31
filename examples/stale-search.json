@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "scenario": "search.latest-result",
+  "scenarioVersion": 1,
+  "invariant": "latest-success-remains-visible",
+  "steps": [
+    { "op": "search", "id": "A", "query": "dar" },
+    { "op": "search", "id": "B", "query": "dart" },
+    { "op": "complete", "id": "B", "outcome": "success" },
+    { "op": "complete", "id": "A", "outcome": "error" }
+  ]
+}
