@@ -1,0 +1,74 @@
+import 'package:temporal_prop/temporal_prop.dart';
+
+class Search {
+  Search(this.fuzz, this.guarded);
+  final AsyncFuzzController fuzz;
+  final bool guarded;
+  bool failA = false, deliveredB = false, bStarted = false, aStarted = false;
+  String view = 'idle';
+
+  Future<void> start(String id) async {
+    if (id == 'A') {
+      aStarted = true;
+    } else {
+      bStarted = true;
+    }
+    String result;
+    try {
+      result = await fuzz.schedule<String>(
+        id,
+        () => id == 'A' ? 'dar' : 'dart',
+        onError: () => StateError('failed'),
+      );
+    } on StateError {
+      result = 'error';
+    }
+    if (id == 'B') deliveredB = true;
+    if (!guarded || !bStarted || id == 'B') view = result;
+  }
+
+  Future<void> complete(String id) async {
+    final index = fuzz.pendingLabels.indexOf(id);
+    if (index < 0) return;
+    await fuzz.completeAt(index, asError: id == 'A' && failA);
+    if (!deliveredB || view == 'dart') return;
+    TemporalTestZone.current!.reportViolation(
+      TemporalViolation(
+        monitorName: 'search',
+        propertyName: 'latest-success',
+        propertyKind: 'always',
+        formulaDescription: 'After B, show B',
+        reason: view == 'error' ? 'stale-error' : 'stale-success',
+        stepIndex: 0,
+        formattedTrace: const [],
+      ),
+    );
+  }
+}
+
+void verify(String actual, String expected) {
+  if (actual != expected) throw StateError('Expected $expected, saw $actual');
+}
+
+Future<void> matrix(
+  Future<String> Function(bool guarded, bool fail, String order, bool shrink)
+  run,
+) async {
+  for (final guarded in [false, true]) {
+    for (final order in ['AB', 'BA']) {
+      for (final fail in [false, true]) {
+        final before = await run(guarded, fail, order, false);
+        final after = await run(guarded, fail, order, true);
+        print(
+          'guarded=$guarded order=$order failA=$fail before=$before after=$after',
+        );
+        final stale = !guarded && order == 'BA';
+        verify(
+          before,
+          stale ? (fail ? 'stale-error' : 'stale-success') : 'pass',
+        );
+        verify(after, stale ? 'stale-success' : 'pass');
+      }
+    }
+  }
+}

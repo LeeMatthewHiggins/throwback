@@ -1,0 +1,86 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:temporal_prop_flutter/temporal_prop_flutter.dart';
+
+import '../search.dart';
+
+void main() {
+  testWidgets('stale-search probe', (tester) async {
+    final file = File('witness.json');
+    Future<String> run(
+      bool guarded,
+      List<String> prefix,
+      bool shrink, {
+      bool save = false,
+    }) async {
+      final result = await runWidgetPropertyTest<Search>(
+        name: 'search',
+        setup: (_, fuzz) async => Search(fuzz, guarded),
+        pump: tester.pump,
+        actions: [
+          WidgetPbtAction.sync('noop', (_) {}),
+          WidgetPbtAction.sync('failA', (s) => s.failA = true),
+          WidgetPbtAction.sync(
+            'startA',
+            (s) => unawaited(s.start('A')),
+            guard: (s) => !s.aStarted && !s.bStarted,
+          ),
+          WidgetPbtAction.sync(
+            'startB',
+            (s) => unawaited(s.start('B')),
+            guard: (s) => s.aStarted && !s.bStarted,
+          ),
+          for (final id in ['A', 'B'])
+            WidgetPbtAction(
+              name: 'end$id',
+              run: (s, _, _) => s.complete(id),
+              guard: (s) => s.fuzz.pendingLabels.contains(id),
+            ),
+        ],
+        initialPrefixes: [prefix],
+        runs: 1,
+        maxSteps: 1,
+        seed: 123,
+        shrink: shrink,
+      );
+      final failure = result.failure;
+      if (save && failure != null) {
+        file.writeAsStringSync(jsonEncode(failure.toCounterexampleJson()));
+        print(
+          'Flutter steps ${failure.originalStepCount} -> ${failure.minimalSteps.length}',
+        );
+      }
+      return failure?.violation.reason ?? 'pass';
+    }
+
+    if (const bool.fromEnvironment('REPLAY')) {
+      final record =
+          jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
+      final steps = (record['minimalSteps'] as List).cast<String>();
+      for (final guarded in [false, true]) {
+        final reason = await run(guarded, steps, false);
+        print('Flutter prefix replay guarded=$guarded result=$reason');
+        verify(reason, guarded ? 'pass' : 'stale-success');
+      }
+      return;
+    }
+    await matrix((guarded, fail, order, shrink) {
+      final prefix = [
+        'noop',
+        if (fail) 'failA',
+        'startA',
+        'startB',
+        for (final id in order.split('')) 'end$id',
+      ];
+      return run(
+        guarded,
+        prefix,
+        shrink,
+        save: !guarded && fail && order == 'BA' && shrink,
+      );
+    });
+  });
+}

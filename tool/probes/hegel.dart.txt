@@ -1,0 +1,67 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:hegeltest/hegeltest.dart';
+
+Future<String> search(bool bFirst, bool fail, bool guarded) async {
+  final a = Completer<String>();
+  final b = Completer<String>();
+  var view = 'idle';
+  final doneA = a.future.then((value) {
+    if (!guarded) view = value;
+  });
+  final doneB = b.future.then((value) => view = value);
+  if (bFirst) {
+    b.complete('dart');
+    await doneB;
+  }
+  a.complete(fail ? 'error' : 'dar');
+  await doneA;
+  if (!bFirst) {
+    b.complete('dart');
+    await doneB;
+  }
+  return view == 'dart'
+      ? 'pass'
+      : view == 'error'
+      ? 'stale-error'
+      : 'stale-success';
+}
+
+Future<void> main(List<String> args) async {
+  final file = File('witness.blob');
+  final guarded = args.contains('fixed');
+  final observations = <String>[];
+  final result = await HegelRunner().runWithResult(
+    (tc) async {
+      final bFirst = tc.draw(booleans());
+      final fail = tc.draw(booleans());
+      final noise = tc.draw(integers(min: 0, max: 100));
+      final reason = await search(bFirst, fail, guarded);
+      observations.add(reason);
+      print(
+        'order=${bFirst ? "BA" : "AB"} failA=$fail noise=$noise result=$reason',
+      );
+      if (reason != 'pass') throw StateError(reason);
+    },
+    testCases: 30,
+    database: false,
+    seed: 123,
+    reproduceBlob: args.isEmpty ? null : file.readAsStringSync(),
+  );
+  print('Hegel ${args.isEmpty ? "search" : args.single} ${result.status}');
+  final expected = guarded ? RunStatus.passed : RunStatus.failed;
+  if (result.status != expected || observations.isEmpty) {
+    throw StateError(result.errorMessage ?? 'Expected $expected');
+  }
+  if (args.isEmpty) {
+    final first = observations.firstWhere((reason) => reason != 'pass');
+    if (first != 'stale-error') throw StateError('First failure was $first');
+    file.writeAsStringSync(result.failures.first.reproductionBlob);
+  } else {
+    final reason = guarded ? 'pass' : 'stale-success';
+    if (!observations.every((seen) => seen == reason)) {
+      throw StateError('Expected $reason during replay');
+    }
+  }
+}
