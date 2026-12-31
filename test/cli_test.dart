@@ -27,10 +27,11 @@ void main() {
   Future<_Json> cli(
     List<String> arguments, {
     bool broken = false,
+    String? entry,
     int code = 0,
   }) async {
     final result = await Process.run(Platform.resolvedExecutable, [
-      broken ? buggy : guarded,
+      entry ?? (broken ? buggy : guarded),
       ...arguments,
       '--json',
     ], workingDirectory: root.path);
@@ -94,6 +95,60 @@ void main() {
     await cli(['explore', scenario, '--max-cases', '0'], code: 64);
     await cli(['explore', 'unknown'], code: 64);
     await cli(['replay', trace.path, '--apply'], code: 64);
+  });
+
+  group('strict exploration', () {
+    const strict = ['explore', scenario, '--strict'];
+
+    test('passes checked complete runs and retains violations', () async {
+      final pass = await cli(strict);
+      expect(pass['strict'], isTrue);
+      expect(pass['status'], 'passed');
+      expect(pass['exhausted'], isTrue);
+      final failure = await cli(strict, broken: true, code: 1);
+      expect(failure['status'], 'violation');
+      expect(failure['violations'], 2);
+    });
+
+    test('distinguishes a partial run from missing coverage', () async {
+      final sample = await cli([...strict, '--max-cases', '3'], code: 2);
+      expect(sample['status'], 'sampled');
+      expect(sample['reason'], contains('all cases'));
+      final missing = await cli([...strict, '--max-cases', '2'], code: 2);
+      expect(missing['status'], 'inconclusive');
+      expect(missing['missingCoverage'], ['late-reply']);
+    });
+
+    test('an uninstrumented counter cannot pass strict mode', () async {
+      final entry = File('test/fixtures/unchecked.dart').absolute.path;
+      const explore = ['explore', 'counter'];
+      expect((await cli(explore, entry: entry))['status'], 'passed');
+      final unchecked = await cli(
+        [...explore, '--strict'],
+        entry: entry,
+        code: 2,
+      );
+      expect(unchecked['status'], 'inconclusive');
+      expect(unchecked['checks'], 0);
+      expect(unchecked['reason'], contains('No invariant check'));
+    });
+
+    test('text output explains why the sample failed', () async {
+      final result = await Process.run(Platform.resolvedExecutable, [
+        guarded,
+        ...strict,
+        '--max-cases',
+        '3',
+      ], workingDirectory: root.path);
+      expect(result.exitCode, 2);
+      expect(result.stdout, contains('Strict exploration requires all cases'));
+    });
+
+    test('rejects strict outside exploration', () async {
+      await cli(['check', '--strict'], code: 64);
+      await cli(['replay', trace.path, '--strict'], code: 64);
+      await cli(['save', trace.path, '--name', 'sample', '--strict'], code: 64);
+    });
   });
 
   test(
