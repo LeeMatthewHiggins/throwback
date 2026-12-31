@@ -7,11 +7,29 @@ import 'trace.dart';
 enum Outcome { passed, sampled, violation, inconclusive }
 
 final class Campaign {
-  Campaign._(List<ReplayResult> cases, this.exhausted, this.reason)
-    : results = List.unmodifiable(cases);
+  Campaign._(
+    List<ReplayResult> cases,
+    this.exhausted,
+    this._reason,
+    Set<String> requiredCoverage,
+  ) : results = List.unmodifiable(cases),
+      checks = cases.fold(0, (total, result) => total + result.checks),
+      coverage = Set.unmodifiable(cases.expand((result) => result.coverage)) {
+    missingCoverage = Set.unmodifiable(requiredCoverage.difference(coverage));
+  }
+
   final List<ReplayResult> results;
   final bool exhausted;
-  final String? reason;
+  final int checks;
+  final Set<String> coverage;
+  late final Set<String> missingCoverage;
+  final String? _reason;
+
+  String? get reason {
+    if (_reason != null || missingCoverage.isEmpty) return _reason;
+    final labels = missingCoverage.toList()..sort();
+    return 'Missing required coverage: ${labels.join(', ')}';
+  }
 
   Iterable<ReplayResult> get violations =>
       results.where((r) => r.status == Status.violation);
@@ -28,42 +46,43 @@ final class Campaign {
 
 /// Try at most [maxCases] cases. The generator is read one item ahead to
 /// distinguish exhaustion from a sample. It must not block or perform I/O.
+/// [requireCheck] applies to each case. Coverage is measured across cases.
 Future<Campaign> explore(
   Scenario scenario, {
   int maxCases = 100,
+  bool requireCheck = false,
   Duration timeout = defaultTimeout,
 }) async {
   if (timeout.isNegative) throw ArgumentError.value(timeout, 'timeout');
   if (maxCases < 1) throw ArgumentError.value(maxCases, 'maxCases');
   final results = <ReplayResult>[];
+  if (!scenario.hasValidCoverage) {
+    return Campaign._(results, false, 'Invalid coverage declaration', const {});
+  }
+  final requiredCoverage = Set<String>.of(scenario.requiredCoverage);
+  Campaign finish(bool exhausted, [String? reason]) =>
+      Campaign._(results, exhausted, reason, requiredCoverage);
+
   final generate = scenario.cases;
-  if (generate == null)
-    return Campaign._(results, false, 'No cases registered');
+  if (generate == null) return finish(false, 'No cases registered');
   try {
     for (final steps in generate()) {
-      if (results.length == maxCases) return Campaign._(results, false, null);
+      if (results.length == maxCases) return finish(false);
       final result = await replay(
         scenario,
         scenario.trace(steps),
         timeout: timeout,
+        requireCheck: requireCheck,
       );
       results.add(result);
       if (result.status == Status.inconclusive) {
-        return Campaign._(results, false, result.message);
+        return finish(false, result.message);
       }
     }
   } on Object catch (error) {
-    return Campaign._(
-      results,
-      false,
-      'Invalid generator output (${error.runtimeType})',
-    );
+    return finish(false, 'Invalid generator output (${error.runtimeType})');
   }
-  return Campaign._(
-    results,
-    true,
-    results.isEmpty ? 'No cases generated' : null,
-  );
+  return finish(true, results.isEmpty ? 'No cases generated' : null);
 }
 
 final class Reduction {

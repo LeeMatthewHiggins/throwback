@@ -56,6 +56,8 @@ tb.Scenario _scenario(
 }) => tb.Scenario(
   id: 'search.latest-result',
   invariant: 'latest-success-remains-visible',
+  requireCheck: true,
+  requiredCoverage: const {'late-reply'},
   run: (run) async {
     final requests = SearchReplay(run);
     await tester.pumpWidget(_Search(guarded: guarded, lookup: requests.lookup));
