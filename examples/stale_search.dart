@@ -91,7 +91,7 @@ Scenario searchScenario({required bool guard, List<String>? views}) => Scenario(
           'outcome': final String outcome,
         }:
           final call = pending.remove(id);
-          if (call == null) run.invalid('No pending request $id');
+          if (call == null) run.invalid('No pending request');
           switch (outcome) {
             case 'success':
               if (id == latest) expected = call.query;

@@ -92,7 +92,7 @@ tb.Scenario _scenario(
             final query = queries[id];
             final response = pending.remove(query);
             if (query == null || response == null) {
-              run.invalid('No pending request $id');
+              run.invalid('No pending request');
             }
             switch (outcome) {
               case 'success':
@@ -101,7 +101,7 @@ tb.Scenario _scenario(
               case 'error':
                 response.completeError(StateError('Simulated failure'));
               default:
-                run.invalid('Unknown outcome $outcome');
+                run.invalid('Unknown completion outcome');
             }
             // Let the future settle, then render the state it produced.
             await tester.idle();
@@ -116,7 +116,8 @@ tb.Scenario _scenario(
             run.invalid('Unknown search action');
         }
       }
-      if (pending.isNotEmpty) run.invalid('Missing completion');
+      if (pending.isNotEmpty || queries.isEmpty)
+        run.invalid('Incomplete search');
     } finally {
       await tester.pumpWidget(const SizedBox.shrink());
     }
@@ -169,6 +170,17 @@ void main() {
       }
     }
   }
+
+  testWidgets('an empty search trace is inconclusive', (tester) async {
+    final trace = _load('stale-search');
+    final result = await tb.replay(
+      _scenario(tester, guarded: true, views: []),
+      trace.withSteps([]),
+      timeout: Duration.zero,
+    );
+    expect(result.status, tb.Status.inconclusive);
+    expect(result.message, 'Incomplete search');
+  });
 
   testWidgets('a completion without a request is inconclusive', (tester) async {
     final trace = _load('stale-search');

@@ -117,6 +117,8 @@ Future<int> runThrowback(
   }
 }
 
+String _count(int count, String noun) => '$count $noun${count == 1 ? "" : "s"}';
+
 int _emit(_Json report, bool machine, {int? code}) {
   final status = report['status'];
   final exit =
@@ -221,7 +223,7 @@ final class _Runner {
       'cases': rows.length,
       'results': rows,
       'message': first == null
-          ? '${rows.length} regression(s) passed'
+          ? '${_count(rows.length, 'regression')} passed'
           : '${first['path']} · ${first['message']}',
       if (first?['command'] != null) 'command': first!['command'],
     };
@@ -288,7 +290,7 @@ final class _Runner {
       'violations': broken,
       'failures': failures,
       'message':
-          '${scenario.id} · $count case(s) · $broken violation(s)'
+          '${scenario.id} · ${_count(count, 'case')} · ${_count(broken, 'violation')}'
           '${campaign.reason == null ? "" : " · ${campaign.reason}"}',
       if (campaign.reason != null) 'reason': campaign.reason,
     };

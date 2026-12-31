@@ -121,12 +121,8 @@ void main() {
         ],
         distinct,
       ),
-      ('completion before search', [completeA, a], 'No pending request A'),
-      (
-        'duplicate completion',
-        [b, completeB, completeB],
-        'No pending request B',
-      ),
+      ('completion before search', [completeA, a], 'No pending request'),
+      ('duplicate completion', [b, completeB, completeB], 'No pending request'),
       ('pending request', [a, b, completeB], 'Incomplete search'),
       (
         'unknown outcome',

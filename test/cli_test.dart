@@ -113,6 +113,16 @@ void main() {
     expect(Directory(p.join(root.path, 'test')).existsSync(), isFalse);
   });
 
+  test('malformed completions never leak their request IDs', () async {
+    final data = jsonDecode(trace.readAsStringSync()) as _Json;
+    final step = (data['steps'] as List<Object?>).last as _Json;
+    step['id'] = 'private\\ninput';
+    trace.writeAsStringSync(jsonEncode(data));
+    final result = await cli(['replay', trace.path], code: 2);
+    expect(result['step'], 4);
+    expect(jsonEncode(result), isNot(contains('private')));
+  });
+
   test('unknown actions, invalid JSON and missing files cannot pass', () async {
     trace.writeAsStringSync(
       trace.readAsStringSync().replaceFirst('"complete"', '"bogus"'),
