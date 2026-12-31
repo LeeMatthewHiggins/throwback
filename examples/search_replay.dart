@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:throwback/requests.dart';
 import 'package:throwback/throwback.dart';
 
 /// One fake search service per replay. The controller and widget supply
@@ -9,15 +10,11 @@ final class SearchReplay {
 
   final Replay _run;
   final _queries = <String, String>{};
-  final _pending = <String, Completer<String>>{};
+  late final _requests = ControlledRequests<String, String>(_run);
   String? _latest;
   String? _expected;
 
-  Future<String> lookup(String query) {
-    final response = Completer<String>();
-    _pending[query] = response;
-    return response.future;
-  }
+  Future<String> lookup(String query) => _requests.start(query);
 
   Future<void> play({
     required FutureOr<void> Function(String query) search,
@@ -33,6 +30,9 @@ final class SearchReplay {
         }:
           _start(id, query);
           await search(query);
+          if (!_requests.isPending(query)) {
+            _run.invalid('Search did not start a request');
+          }
         case {
           'op': 'complete',
           'id': final String id,
@@ -46,9 +46,8 @@ final class SearchReplay {
           _run.invalid('Unknown search action');
       }
     }
-    if (_pending.isNotEmpty || _queries.isEmpty) {
-      _run.invalid('Incomplete search');
-    }
+    if (_queries.isEmpty) _run.invalid('Incomplete search');
+    _requests.finish(reason: 'Incomplete search');
   }
 
   void _checkView(String id, String outcome, String actual) {
@@ -74,14 +73,13 @@ final class SearchReplay {
 
   String _complete(String id, String outcome) {
     final query = _queries[id];
-    final response = _pending.remove(query);
-    if (query == null || response == null) _run.invalid('No pending request');
+    if (query == null) _run.invalid('No pending request');
     switch (outcome) {
       case 'success':
         if (id == _latest) _expected = query;
-        response.complete(query);
+        _requests.complete(query, query);
       case 'error':
-        response.completeError(StateError('Simulated failure'));
+        _requests.fail(query, StateError('Simulated failure'));
       default:
         _run.invalid('Unknown completion outcome');
     }
