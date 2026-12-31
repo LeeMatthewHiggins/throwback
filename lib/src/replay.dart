@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'generation.dart';
 import 'trace.dart';
 
 const defaultTimeout = Duration(seconds: 5);
@@ -16,6 +17,7 @@ final class Scenario {
     this.requireCheck = false,
     this.requiredCoverage = const {},
     this.cases,
+    this.samples,
     this.simplify,
   });
 
@@ -24,6 +26,10 @@ final class Scenario {
   final int version;
   final FutureOr<void> Function(Replay replay) run;
   final Iterable<List<Step>> Function()? cases;
+
+  /// Supply [samples] instead of [cases] to draw a bounded sample.
+  /// Neither source is required for replay.
+  final SeededCases? samples;
 
   /// Require at least one [Replay.check] before a replay can pass.
   final bool requireCheck;
