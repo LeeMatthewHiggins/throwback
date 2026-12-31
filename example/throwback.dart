@@ -29,12 +29,17 @@ Scenario counter({required bool guarded}) => Scenario(
 
 Future<void> main() async {
   final broken = counter(guarded: false);
-  final failure = (await explore(broken)).violations.single;
-  final reduced = await shrink(broken, failure);
-  final trace = reduced.best.trace;
-  print('Smallest case found: ${trace.encode()}');
+  final report = await explore(broken);
+  if (report.outcome != Outcome.violation) {
+    throw StateError(report.reason ?? 'Expected the counter to underflow');
+  }
 
-  final fixed = await replay(counter(guarded: true), trace);
+  final reduced = await shrink(broken, report.violations.first);
+  final saved = reduced.best.trace.encode();
+  print('Smallest case found: $saved');
+
+  // A regression test can load the same JSON without running the generator.
+  final fixed = await replay(counter(guarded: true), Trace.decode(saved));
   if (fixed.status != Status.passed) throw StateError(fixed.message);
   print('The guarded counter passed the same case.');
 }
