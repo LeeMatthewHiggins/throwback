@@ -15,9 +15,10 @@ It reads the [late error](../../examples/stale-search.json) and
 [late success](../../examples/stale-success.json) traces directly.
 Reversing the completions gives two more cases.
 
-Each run starts with a fresh widget and fake responses. After a response
-arrives, the test lets the future settle, pumps a frame and reads the
-visible text. Once B succeeds, the result must stay `dart`.
+Each run starts with a fresh widget and a new instance of the same
+[fake service](../../examples/search_replay.dart) the Dart example uses.
+After a response arrives, the test lets the future settle, pumps a frame
+and reads the visible text. Once B succeeds, the result must stay `dart`.
 
 | Order | A returns | Broken widget | Guarded widget |
 | --- | --- | --- | --- |

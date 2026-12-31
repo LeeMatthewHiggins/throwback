@@ -319,6 +319,27 @@ void main() {
       expect(reduction.best.sameFailure(failure), isTrue);
     });
 
+    test('a simpler input can make another step removable', () async {
+      final scenario = _scenario(
+        (run) {
+          final steps = run.steps.toList();
+          if (steps.length == 2 || steps.firstOrNull?['op'] == 'x') {
+            run.violate('underflow');
+          }
+        },
+        simplify: (step) sync* {
+          if (step['op'] == 'tick') yield {'op': 'x'};
+        },
+      );
+      final failure = await replay(scenario, scenario.trace([_tick, _tick]));
+      final result = await shrink(scenario, failure);
+      expect(result.reason, 'completed');
+      expect(result.best.sameFailure(failure), isTrue);
+      expect(result.best.trace.steps, [
+        {'op': 'x'},
+      ]);
+    });
+
     test('malformed replacements cannot displace a valid failure', () async {
       final scenario = _scenario(
         (run) {
@@ -331,6 +352,8 @@ void main() {
       );
       final failure = await replay(scenario, scenario.trace([_tick]));
       final reduction = await shrink(scenario, failure);
+      expect(reduction.attempts, 3);
+      expect(reduction.reason, 'completed');
       expect(reduction.best.trace.steps, [_tick]);
       expect(reduction.best.sameFailure(failure), isTrue);
     });
@@ -361,9 +384,11 @@ void main() {
       });
       final failure = await replay(scenario, scenario.trace([_tick, _tick]));
       final limited = await shrink(scenario, failure, maxAttempts: 2);
+      expect(limited.reason, 'attempt limit');
       expect(limited.attempts, 2);
       expect(limited.best.trace.steps, [_tick]);
       final stopped = await shrink(scenario, failure, budget: Duration.zero);
+      expect(stopped.reason, 'time limit');
       expect(stopped.attempts, 0);
       expect(stopped.best, same(failure));
       await expectLater(

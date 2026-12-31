@@ -120,21 +120,25 @@ Future<int> runThrowback(
 String _count(int count, String noun) => '$count $noun${count == 1 ? "" : "s"}';
 
 int _emit(_Json report, bool machine, {int? code}) {
-  final status = report['status'];
   final exit =
       code ??
-      switch (status) {
+      switch (report['status']) {
         'violation' => 1,
         'inconclusive' => 2,
         _ => 0,
       };
-  final json = {'schemaVersion': 1, ...report, 'exitCode': exit};
   if (machine) {
+    final json = {'schemaVersion': 1, ...report, 'exitCode': exit};
     stdout.writeln(jsonEncode(json));
-    return exit;
+  } else {
+    _writeText(report, exit);
   }
+  return exit;
+}
+
+void _writeText(_Json report, int exit) {
   final output = exit == 64 ? stderr.writeln : stdout.writeln;
-  output('Throwback · $status · ${report['message']}');
+  output("Throwback · ${report['status']} · ${report['message']}");
   if (report['failures'] case final List<_Json> failures) {
     for (final row in failures) {
       output(
@@ -145,7 +149,6 @@ int _emit(_Json report, bool machine, {int? code}) {
   }
   if (report['command'] != null) output(report['command']);
   if (report['path'] != null) output(report['path']);
-  return exit;
 }
 
 final class _Runner {
@@ -164,7 +167,7 @@ final class _Runner {
     return scenario;
   }
 
-  Future<_Json> execute() async {
+  void _validateOptions() {
     final command = args.rest.firstOrNull;
     if (command != 'save' && (args.wasParsed('name') || args.flag('apply'))) {
       throw const FormatException('--name and --apply only work with save');
@@ -173,6 +176,10 @@ final class _Runner {
         (args.wasParsed('max-cases') || args.wasParsed('max-shrinks'))) {
       throw const FormatException('Exploration budgets only work with explore');
     }
+  }
+
+  Future<_Json> execute() async {
+    _validateOptions();
     return switch (args.rest) {
       ['explore', final id] => _explore(lookup(id)),
       ['replay', final file] => _replayFile(file),

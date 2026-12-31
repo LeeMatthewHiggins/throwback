@@ -10,6 +10,12 @@ const _maxDepth = 16;
 bool _identifier(Object? value) =>
     value is String && value.trim().isNotEmpty && value.length <= 256;
 
+bool _isJsonScalar(Object? value) =>
+    value == null ||
+    value is bool ||
+    value is String ||
+    (value is num && value.isFinite);
+
 Object? _freeze(Object? value, int depth) {
   if (depth > _maxDepth) throw const FormatException('Trace nesting too deep');
   if (value is Map<Object?, Object?>) {
@@ -26,12 +32,7 @@ Object? _freeze(Object? value, int depth) {
       value.map((item) => _freeze(item, depth + 1)),
     );
   }
-  if (value == null ||
-      value is bool ||
-      value is String ||
-      (value is num && value.isFinite)) {
-    return value;
-  }
+  if (_isJsonScalar(value)) return value;
   throw const FormatException('Trace arguments must be finite JSON data');
 }
 
