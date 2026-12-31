@@ -41,9 +41,7 @@ final class SearchReplay {
           final query = _complete(id, outcome);
           final actual = await readView(query);
           views?.add(actual);
-          if (_expected != null && actual != _expected) {
-            _run.violate('stale-$outcome', expected: _expected, actual: actual);
-          }
+          _checkView(id, outcome, actual);
         default:
           _run.invalid('Unknown search action');
       }
@@ -51,6 +49,18 @@ final class SearchReplay {
     if (_pending.isNotEmpty || _queries.isEmpty) {
       _run.invalid('Incomplete search');
     }
+  }
+
+  void _checkView(String id, String outcome, String actual) {
+    final expected = _expected;
+    if (expected == null) return;
+    if (id != _latest) _run.cover('late-reply');
+    _run.check(
+      actual == expected,
+      'stale-$outcome',
+      expected: expected,
+      actual: actual,
+    );
   }
 
   void _start(String id, String query) {

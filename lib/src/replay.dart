@@ -4,6 +4,8 @@ import 'trace.dart';
 
 const defaultTimeout = Duration(seconds: 5);
 
+final _coverageId = RegExp(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$');
+
 /// A trusted registration. Create fresh application state inside [run].
 final class Scenario {
   const Scenario({
@@ -11,6 +13,8 @@ final class Scenario {
     required this.invariant,
     required this.run,
     this.version = 1,
+    this.requireCheck = false,
+    this.requiredCoverage = const {},
     this.cases,
     this.simplify,
   });
@@ -20,6 +24,17 @@ final class Scenario {
   final int version;
   final FutureOr<void> Function(Replay replay) run;
   final Iterable<List<Step>> Function()? cases;
+
+  /// Require at least one [Replay.check] before a replay can pass.
+  final bool requireCheck;
+
+  /// Events that must occur across the cases in an exploration. Use stable
+  /// identifiers here, never input data. A single replay can cover a subset.
+  final Set<String> requiredCoverage;
+
+  /// Coverage IDs start with an ASCII letter or digit and may also contain
+  /// periods, underscores and hyphens. The maximum length is 128 characters.
+  bool get hasValidCoverage => requiredCoverage.every(_coverageId.hasMatch);
 
   /// Return strictly simpler alternatives to one step, preserving its meaning.
   final Iterable<Step> Function(Step step)? simplify;
@@ -37,17 +52,21 @@ enum Status { passed, violation, inconclusive }
 /// Results are deliberately separate from the trace so the same case can pass
 /// after a fix. Keep any application values in [expected] and [actual] synthetic.
 final class ReplayResult {
-  const ReplayResult._(
-    this.trace,
+  ReplayResult._(
+    Replay run,
     this.status,
     this.message, {
     this.category,
     this.step,
     this.expected,
     this.actual,
-  });
+  }) : trace = run._trace,
+       checks = run._checks,
+       coverage = Set.unmodifiable(run._coverage);
 
   final Trace trace;
+  final int checks;
+  final Set<String> coverage;
   final Status status;
   final String message;
   final String? category;
@@ -69,6 +88,8 @@ final class ReplayResult {
     'invariant': trace.invariant,
     'status': status.name,
     'steps': trace.steps.length,
+    'checks': checks,
+    'coverage': coverage.toList()..sort(),
     'message': message,
     if (category != null) 'category': category,
     if (step != null) 'step': step,
@@ -82,8 +103,15 @@ final class _Stop implements Exception {
 /// Consume the step stream once. Call [invalid] for impossible histories, and
 /// [violate] only for a property failure on a valid execution.
 final class Replay {
-  Replay._(this._trace);
+  Replay._(this._trace, Scenario scenario, bool requireCheck)
+    : _requireCheck = scenario.requireCheck || requireCheck,
+      _declared = Set.unmodifiable(scenario.requiredCoverage);
+
   final Trace _trace;
+  final bool _requireCheck;
+  final Set<String> _declared;
+  final _coverage = <String>{};
+  int _checks = 0;
   bool _started = false;
   int _consumed = 0;
   ReplayResult? _stopped;
@@ -100,6 +128,25 @@ final class Replay {
 
   int? get _step => _consumed == 0 ? null : _consumed;
 
+  /// Record one evaluation of the invariant. A false condition stops the
+  /// replay with the same failure identity as a direct [violate] call.
+  void check(
+    bool condition,
+    String category, {
+    Object? expected,
+    Object? actual,
+  }) {
+    if (category.trim().isEmpty) invalid('A failure category is required');
+    _checks++;
+    if (!condition) violate(category, expected: expected, actual: actual);
+  }
+
+  /// Mark an event declared in [Scenario.requiredCoverage] as observed.
+  void cover(String label) {
+    if (!_declared.contains(label)) invalid('Undeclared coverage label');
+    _coverage.add(label);
+  }
+
   Never invalid(String reason) {
     _stopped = _incomplete(reason);
     throw const _Stop();
@@ -108,7 +155,7 @@ final class Replay {
   Never violate(String category, {Object? expected, Object? actual}) {
     if (category.trim().isEmpty) invalid('A failure category is required');
     _stopped ??= ReplayResult._(
-      _trace,
+      this,
       Status.violation,
       'Invariant violated',
       category: category,
@@ -120,30 +167,43 @@ final class Replay {
   }
 
   ReplayResult _incomplete(String why) =>
-      ReplayResult._(_trace, Status.inconclusive, why, step: _step);
+      ReplayResult._(this, Status.inconclusive, why, step: _step);
 
   ReplayResult get _result {
     if (_stopped != null) return _stopped!;
     if (_consumed != _trace.steps.length) {
       return _incomplete('Unconsumed steps after step $_consumed');
     }
-    return ReplayResult._(_trace, Status.passed, 'All steps passed');
+    if (_requireCheck && _checks == 0) {
+      return _incomplete('No invariant check was performed');
+    }
+    return ReplayResult._(this, Status.passed, 'All steps passed');
   }
 }
 
-/// Run an exact case. A zero timeout delegates timing to the test harness.
+String? _registrationError(Scenario scenario, Trace trace) {
+  if (scenario.id != trace.scenario ||
+      scenario.version != trace.scenarioVersion ||
+      scenario.invariant != trace.invariant) {
+    return 'Scenario, version or invariant mismatch';
+  }
+  if (!scenario.hasValidCoverage) return 'Invalid coverage declaration';
+  return null;
+}
+
+/// Run an exact case. [requireCheck] can add to a scenario's requirements.
+/// A single replay need not cover every declared event.
+/// A zero timeout delegates timing to the test harness.
 /// A timeout cannot stop synchronous code or cancel external work.
 Future<ReplayResult> replay(
   Scenario scenario,
   Trace trace, {
   Duration timeout = defaultTimeout,
+  bool requireCheck = false,
 }) async {
-  final run = Replay._(trace);
-  if (scenario.id != trace.scenario ||
-      scenario.version != trace.scenarioVersion ||
-      scenario.invariant != trace.invariant) {
-    return run._incomplete('Scenario, version or invariant mismatch');
-  }
+  final run = Replay._(trace, scenario, requireCheck);
+  final error = _registrationError(scenario, trace);
+  if (error != null) return run._incomplete(error);
   if (timeout.isNegative) throw ArgumentError.value(timeout, 'timeout');
   try {
     final work = Future<void>.sync(() => scenario.run(run));

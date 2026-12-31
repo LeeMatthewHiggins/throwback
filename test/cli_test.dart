@@ -47,6 +47,9 @@ void main() {
       final report = await cli(['explore', scenario], broken: true, code: 1);
       expect(report['status'], 'violation');
       expect(report['cases'], 4);
+      expect(report['checks'], 6);
+      expect(report['coverage'], ['late-reply']);
+      expect(report['missingCoverage'], isEmpty);
       expect(report['violations'], 2);
       final failures = (report['failures'] as List<Object?>).cast<_Json>();
       expect(
@@ -70,11 +73,24 @@ void main() {
     },
   );
 
+  test('two early replies cannot satisfy the late-reply requirement', () async {
+    final report = await cli(
+      ['explore', scenario, '--max-cases', '2'],
+      broken: true,
+      code: 2,
+    );
+    expect(report['status'], 'inconclusive');
+    expect(report['checks'], 2);
+    expect(report['missingCoverage'], ['late-reply']);
+    expect(report['reason'], contains('late-reply'));
+  });
+
   test('limit reports a sample and invalid flags are usage errors', () async {
-    final report = await cli(['explore', scenario, '--max-cases', '2']);
+    final report = await cli(['explore', scenario, '--max-cases', '3']);
     expect(report['status'], 'sampled');
     expect(report['exhausted'], isFalse);
-    expect(report['cases'], 2);
+    expect(report['cases'], 3);
+    expect(report['coverage'], ['late-reply']);
     await cli(['explore', scenario, '--max-cases', '0'], code: 64);
     await cli(['explore', 'unknown'], code: 64);
     await cli(['replay', trace.path, '--apply'], code: 64);

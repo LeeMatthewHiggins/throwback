@@ -44,6 +44,8 @@ Iterable<List<Step>> searchCases() sync* {
 Scenario searchScenario({required bool guard, List<String>? views}) => Scenario(
   id: 'search.latest-result',
   invariant: 'latest-success-remains-visible',
+  requireCheck: true,
+  requiredCoverage: const {'late-reply'},
   cases: searchCases,
   simplify: (step) sync* {
     if (step case {

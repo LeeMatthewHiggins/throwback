@@ -294,10 +294,13 @@ final class _Runner {
       'maxShrinks': attempts,
       'timeoutMs': timeout.inMilliseconds,
       'exhausted': campaign.exhausted,
+      'checks': campaign.checks,
+      'coverage': campaign.coverage.toList()..sort(),
+      'missingCoverage': campaign.missingCoverage.toList()..sort(),
       'violations': broken,
       'failures': failures,
       'message':
-          '${scenario.id} · ${_count(count, 'case')} · ${_count(broken, 'violation')}'
+          '${scenario.id} · ${_count(count, 'case')} · ${_count(campaign.checks, 'check')} · ${_count(broken, 'violation')}'
           '${campaign.reason == null ? "" : " · ${campaign.reason}"}',
       if (campaign.reason != null) 'reason': campaign.reason,
     };
