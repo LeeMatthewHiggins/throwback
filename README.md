@@ -4,7 +4,17 @@ Throwback is a Dart testing library and CLI for turning a failure into a small, 
 
 You write a **scenario** that supplies possible inputs or event orders and checks a rule that should always hold. Throwback runs those cases. When a rule fails, the CLI tries to simplify the first failing case in each category and saves its steps as a JSON **trace**. Replay that file against the fix with the same scenario. A Flutter widget test can use it too.
 
-**Development preview.** Throwback needs an explicit test harness. It cannot record a live app, infer a property from your code or force the Dart VM to repeat arbitrary scheduling decisions. For a known input and a single expected result, a plain unit test is usually simpler.
+**Early preview.** Throwback needs an explicit test harness. It cannot record a live app, infer a property from your code or force the Dart VM to repeat arbitrary scheduling decisions. For a known input and a single expected result, a plain unit test is usually simpler.
+
+## Install
+
+With Dart 3.11 or later, add Throwback to the project you want to test.
+
+```sh
+dart pub add dev:throwback
+```
+
+[Register your first scenario](#use-it-in-another-project) or try the [standalone Dart example](example/throwback.dart). For the search and Flutter demos, use the [repository checkout](https://github.com/LeeMatthewHiggins/throwback).
 
 ## What comes from Blood?
 
@@ -32,7 +42,7 @@ If the shorter trace fails to reproduce, the CLI recommends the original. You de
 
 ## Try it in this checkout
 
-From the repository root, use Dart 3.11 or later. The preview runs from source and needs no global installation.
+Run these commands from the root of the Throwback repository.
 
 ```sh
 dart pub get
@@ -80,13 +90,7 @@ The first command replays the input and previews the destination. Review the inp
 
 ## Use it in another project
 
-Add this checkout as a local development dependency in your package.
-
-```sh
-dart pub add dev:throwback --path=../throwback
-```
-
-Create `tool/throwback.dart` in that package. Here is a small example with a deliberately broken counter.
+After [installing Throwback](#install), create `tool/throwback.dart` in your package. Here is a small example with a deliberately broken counter.
 
 ```dart
 import 'dart:io';
@@ -181,7 +185,7 @@ Seeded generation is always a sample, even after the last requested draw. Use st
 ## Development
 
 ```sh
-dart format --output=none --set-exit-if-changed lib bin tool examples test
+dart format --output=none --set-exit-if-changed lib bin tool examples example/throwback.dart test
 dart analyze --fatal-infos
 dart test
 ```

@@ -1,0 +1,12 @@
+# Keep checkout-only test projects, tools and generated files out of pub.dev.
+.dart_tool/
+build/
+coverage/
+.flutter-plugins-dependencies
+.DS_Store
+.github/
+/example/flutter/
+/examples/
+/test/
+/tool/
+/pubspec.lock

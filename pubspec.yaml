@@ -1,14 +1,24 @@
 name: throwback
 description: Explore, shrink and replay intermittent failures in Dart and Flutter tests.
-version: 0.1.0-dev.1
-publish_to: none
+version: 0.0.1
 repository: https://github.com/LeeMatthewHiggins/throwback
+issue_tracker: https://github.com/LeeMatthewHiggins/throwback/issues
+topics:
+  - testing
+  - property-based-testing
+  - regression-testing
+  - flutter
+  - cli
+
 environment:
   sdk: ^3.11.0
+
 executables:
   throwback:
+
 dependencies:
   args: ^2.7.0
   path: ^1.9.1
+
 dev_dependencies:
   test: ^1.26.0
