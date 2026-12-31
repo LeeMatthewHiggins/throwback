@@ -102,7 +102,7 @@ Future<void> main(List<String> args) async {
 }
 ```
 
-Run `dart run throwback explore counter`. The reduced trace should contain only `decrement`. Guard the decrement with `if (value > 0)` and replay the same file. Adapt the [test registration](test/regression_test.dart) to run saved traces in your ordinary test suite. For async operations, see how the [search example](examples/stale_search.dart) controls completions with `Completer`.
+Run `dart run throwback explore counter`. The reduced trace should contain only `decrement`. Guard the decrement with `if (value > 0)` and replay the same file. Adapt the [test registration](test/regression_test.dart) to run saved traces in your ordinary test suite. For async operations, see how the [search example](examples/stale_search.dart) uses a [fake service](examples/search_replay.dart) to complete requests in trace order.
 
 ## CLI reference
 

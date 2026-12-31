@@ -95,9 +95,41 @@ Iterable<List<Step>> _candidates(Scenario scenario, Trace trace) sync* {
   }
 }
 
-bool _simpler(List<Step> candidate, Trace best) =>
-    candidate.length < best.steps.length ||
-    jsonEncode(candidate).length < jsonEncode(best.steps).length;
+Trace? _simplerTrace(Trace best, List<Step> steps) {
+  final Trace candidate;
+  try {
+    candidate = best.withSteps(steps);
+  } on FormatException {
+    return null;
+  }
+  if (candidate.steps.length < best.steps.length) return candidate;
+  if (jsonEncode(candidate.steps).length < jsonEncode(best.steps).length) {
+    return candidate;
+  }
+  return null;
+}
+
+void _validateReduction(
+  Scenario scenario,
+  ReplayResult failure,
+  int maxAttempts,
+  Duration budget,
+  Duration timeout,
+) {
+  if (failure.status != Status.violation ||
+      failure.trace.scenario != scenario.id ||
+      failure.trace.scenarioVersion != scenario.version ||
+      failure.trace.invariant != scenario.invariant) {
+    throw ArgumentError('Expected a violation from this scenario');
+  }
+  if (maxAttempts < 0 || budget.isNegative || timeout.isNegative) {
+    throw ArgumentError('Budgets must be non-negative');
+  }
+}
+
+// A zero replay timeout still respects the overall reduction budget.
+Duration _candidateTimeout(Duration timeout, Duration remaining) =>
+    timeout == Duration.zero || remaining < timeout ? remaining : timeout;
 
 /// Greedily reduce a violation without changing its identity. Invalid traces,
 /// crashes and different violations are never accepted as improvements.
@@ -108,54 +140,37 @@ Future<Reduction> shrink(
   Duration budget = const Duration(seconds: 10),
   Duration timeout = defaultTimeout,
 }) async {
-  if (failure.status != Status.violation ||
-      failure.trace.scenario != scenario.id ||
-      failure.trace.scenarioVersion != scenario.version ||
-      failure.trace.invariant != scenario.invariant) {
-    throw ArgumentError('Expected a violation from this scenario');
-  }
-  if (maxAttempts < 0 || budget.isNegative || timeout.isNegative) {
-    throw ArgumentError('Budgets must be non-negative');
-  }
+  _validateReduction(scenario, failure, maxAttempts, budget, timeout);
   var best = failure;
   var attempts = 0;
   Reduction finish(String reason) =>
       Reduction._(failure, best, attempts, reason);
   final timer = Stopwatch()..start();
-  search:
-  while (true) {
-    final choices = _candidates(scenario, best.trace).iterator;
-    while (true) {
-      if (attempts >= maxAttempts) return finish('attempt limit');
-      final remaining = budget - timer.elapsed;
-      if (remaining <= Duration.zero) return finish('time limit');
-      final List<Step> candidate;
-      try {
-        if (!choices.moveNext()) return finish('completed');
-        candidate = choices.current;
-      } on Object catch (error) {
-        return finish('Simplification stopped (${error.runtimeType})');
-      }
-      attempts++;
-      final Trace validated;
-      try {
-        validated = best.trace.withSteps(candidate);
-      } on FormatException {
-        continue;
-      }
-      if (!_simpler(validated.steps, best.trace)) continue;
-      final result = await replay(
-        scenario,
-        validated,
-        timeout: timeout == Duration.zero || remaining < timeout
-            ? remaining
-            : timeout,
-      );
-      if (timer.elapsed >= budget) return finish('time limit');
-      if (result.sameFailure(failure)) {
-        best = result;
-        continue search;
-      }
+  var choices = _candidates(scenario, best.trace).iterator;
+  while (attempts < maxAttempts) {
+    final remaining = budget - timer.elapsed;
+    if (remaining <= Duration.zero) return finish('time limit');
+    final List<Step> steps;
+    try {
+      if (!choices.moveNext()) return finish('completed');
+      steps = choices.current;
+    } on Object catch (error) {
+      return finish('Simplification stopped (${error.runtimeType})');
+    }
+    attempts++;
+    final candidate = _simplerTrace(best.trace, steps);
+    if (candidate == null) continue;
+    final result = await replay(
+      scenario,
+      candidate,
+      timeout: _candidateTimeout(timeout, remaining),
+    );
+    if (timer.elapsed >= budget) return finish('time limit');
+    if (result.sameFailure(failure)) {
+      best = result;
+      // Restart with large deletions from the new best trace.
+      choices = _candidates(scenario, best.trace).iterator;
     }
   }
+  return finish('attempt limit');
 }
