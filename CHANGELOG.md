@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.2
+
+- Get command-specific help with `dart run throwback explore --help` or `dart run throwback help save`, even before registering a scenario.
+- Organize the four commands using Very Good CLI’s Dart template and run the Dart and Flutter suites with Very Good CLI on Linux.
+- Enable Dart’s core lints and fix the remaining warnings. Show the published version, pub points and Dallow score in the README.
+
 ## 0.0.1
 
 First public preview for Dart and Flutter.

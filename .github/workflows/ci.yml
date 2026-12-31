@@ -33,6 +33,12 @@ jobs:
       - run: dart pub get --enforce-lockfile
       - run: dart format --output=none --set-exit-if-changed lib bin tool examples example/throwback.dart test
       - run: dart analyze --fatal-infos
+      - name: Check Dallow warnings and README badge
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          dart pub global activate dallow 0.5.0
+          dart pub global run dallow:dallow analyze . --badge "$RUNNER_TEMP/dallow.svg" --fail-on warning
+          cmp doc/dallow.svg "$RUNNER_TEMP/dallow.svg"
       - name: Run Dart tests with Very Good CLI
         if: matrix.os == 'ubuntu-latest'
         run: |
