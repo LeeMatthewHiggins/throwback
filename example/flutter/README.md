@@ -1,5 +1,7 @@
 # Replay a search race in Flutter
 
+This example shows how to reuse the Dart scenario’s JSON traces in a widget test. The test drives a fake repository and advances frames explicitly. It does not record real device timing. [See what replay controls](../../doc/blood.md#what-the-two-tools-provide).
+
 From the Throwback checkout, run the widget tests with a Flutter SDK.
 
 ```sh

@@ -1,14 +1,20 @@
 # Throwback
 
-**Fail once. Replay at will.**
+Throwback is a Dart testing library and CLI for turning a failure into a small, repeatable regression test. It is most useful when **the order of events matters**. For example, an old search response might replace a newer result only when the requests finish out of order.
 
-Throwback explores the inputs and event orders you give it, simplifies a failing case and saves the steps as JSON. Replay the same file against the original code and the fix. Run it in Dart or use it in a Flutter widget test.
+You write a **scenario** that supplies possible inputs or event orders and checks a rule that should always hold. Throwback runs those cases. When a rule fails, the CLI tries to simplify the first failing case in each category and saves its steps as a JSON **trace**. Replay that file against the fix with the same scenario. A Flutter widget test can use it too.
 
-This is a development preview. You supply the scenario, the property to check and the events you control. Throwback does not intercept arbitrary futures, network calls or isolate scheduling.
+**Development preview.** Throwback needs an explicit test harness. It cannot record a live app, infer a property from your code or force the Dart VM to repeat arbitrary scheduling decisions. For a known input and a single expected result, a plain unit test is usually simpler.
+
+## What comes from Blood?
+
+[Blood](https://github.com/anomalyco/blood) inspired the idea of connecting exploration, shrinking, replay and regression testing. Throwback brings part of that workflow to the existing Dart and Flutter test runners. Its strongest feature is reproducing a failure you can describe. Its biggest gap is finding cases you have not thought of yet.
+
+[Compare Throwback with Blood](doc/blood.md) and try the example where **two cases pass on broken code**.
 
 ## Try it in this checkout
 
-Use Dart 3.11 or later. No global installation is needed.
+From the repository root, use Dart 3.11 or later. The preview runs from source and needs no global installation.
 
 ```sh
 dart pub get
@@ -28,7 +34,7 @@ The example starts two searches, first `dar` and then `dart`. The second search 
 
 The example checks both implementations. The default CLI entry point uses the guarded version, so all four cases should pass.
 
-### Catch a real failure
+### Reproduce a race
 
 ```sh
 dart run examples/buggy.dart explore search.latest-result
@@ -41,7 +47,7 @@ dart run examples/buggy.dart replay examples/stale-search.json
 dart run throwback replay examples/stale-search.json
 ```
 
-The first command reports `stale-error` at step 4. The second passes. Try [the stale success](examples/stale-success.json) for the other failure, or [replay both in Flutter](example/flutter/README.md).
+The first command reports `stale-error` at step 4 and exits 1. The second passes with the same trace. Try [the stale success](examples/stale-success.json) for the other failure, or [replay both in Flutter](example/flutter/README.md).
 
 ### Keep a regression
 
@@ -52,7 +58,7 @@ dart run throwback check
 dart test
 ```
 
-The first command previews the destination. Review the input for sensitive values before applying. Throwback writes `test/regressions/late-success.json` once and refuses to overwrite an existing case. The [regression test](test/regression_test.dart) picks it up automatically. Remove that JSON file to drop the case.
+The first command replays the input and previews the destination. Review the input for sensitive values before applying. Throwback writes `test/regressions/late-success.json` once and refuses to overwrite an existing case. The [regression test](test/regression_test.dart) picks it up automatically. Remove that JSON file to drop the case.
 
 ## Use it in another project
 
@@ -102,10 +108,10 @@ Run `dart run throwback explore counter`. The reduced trace should contain only 
 
 | Command | Purpose |
 | --- | --- |
-| `explore <scenario>` | Run generated cases and reduce the first violation of each category. |
+| `explore <scenario>` | Run the supplied cases in order and reduce the first violation of each category. |
 | `replay <file>` | Replay the saved steps using the registered scenario. |
 | `save <file> --name <case>` | Replay and preview a regression. Add `--apply` to write it. |
-| `check` | Replay every JSON file directly under `test/regressions/`. An empty set is inconclusive. |
+| `check` | Replay JSON files directly under `test/regressions/` in filename order. An empty set is inconclusive. A malformed file stops the command. |
 
 Use `--json` for a machine-readable report. The defaults are `--max-cases 100`, `--max-shrinks 100` and `--timeout-ms 5000` per replay. The first two flags apply to exploration. Reductions have a ten-second budget per category.
 
@@ -116,7 +122,7 @@ Use `--json` for a machine-readable report. The defaults are `--max-cases 100`, 
 | 2 | Execution was inconclusive, for example an impossible sequence or timeout. |
 | 64 | Invalid invocation, unreadable trace format or unknown scenario. |
 
-A `sampled` result means more cases were available. Check `exhausted` when your job requires the entire list. An exhausted list covers only your generator’s declared inputs.
+**A zero exit can mean a partial run.** `sampled` means Throwback reached the case limit and tried only the first part of the list. For full-list CI, use `dart run throwback explore <scenario> --json` and require both `status == "passed"` and `exhausted == true`. This covers only the cases your generator supplied. [See how the order changes the result](doc/blood.md#a-passing-run-that-misses-both-bugs).
 
 ## How replay works
 
@@ -134,8 +140,10 @@ dart analyze --fatal-infos
 dart test
 ```
 
-The [Flutter package](example/flutter) has its own dependencies and tests. The main package uses the Dart SDK alone.
+The [Flutter example](example/flutter/README.md) has its own dependencies and tests. The main package uses the Dart SDK alone.
+
+For an optional static analysis of both packages, install [Dallow](https://github.com/LeeMatthewHiggins/dallow), run `flutter pub get` in `example/flutter`, then run `dallow analyze . -r --fail-on never` from the repository root. Dallow reports complexity and code health separately for each package. Use the scenario tests to check which event orders ran.
 
 ## Roadmap
 
-Read the [design and roadmap](doc/roadmap.md) and [why Throwback owns replay](doc/reuse.md). [Dallow](https://github.com/LeeMatthewHiggins/dallow) handles static analysis and test impact independently.
+See the [roadmap](doc/roadmap.md) for what is still planned, the [Blood comparison](doc/blood.md) for the limits of the current approach and [the package experiments](doc/reuse.md) for why Throwback has its own replay format.
