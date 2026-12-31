@@ -1,0 +1,12 @@
+# Analyze the widget tests here, independently of the Dart-only root package.
+analyzer:
+  language:
+    strict-casts: true
+    strict-inference: true
+    strict-raw-types: true
+
+linter:
+  rules:
+    - avoid_dynamic_calls
+    - prefer_final_locals
+    - unawaited_futures

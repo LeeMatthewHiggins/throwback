@@ -1,0 +1,32 @@
+# Replay a search race in Flutter
+
+From the Throwback checkout, run the widget tests with a Flutter SDK.
+
+```sh
+cd example/flutter
+flutter pub get
+flutter test
+```
+
+The [test](test/stale_search_test.dart) types `dar` (A) and then `dart` (B).
+It reads the [late error](../../examples/stale-search.json) and
+[late success](../../examples/stale-success.json) traces directly.
+Reversing the completions gives two more cases.
+
+Each run starts with a fresh widget and fake responses. After a response
+arrives, the test lets the future settle, pumps a frame and reads the
+visible text. Once B succeeds, the result must stay `dart`.
+
+| Order | A returns | Broken widget | Guarded widget |
+| --- | --- | --- | --- |
+| A then B | Success | dar → dart | loading → dart |
+| A then B | Error | error → dart | loading → dart |
+| B then A | Success | dart → dar | dart → dart |
+| B then A | Error | dart → error | dart → dart |
+
+A passing suite means Throwback caught both violations in the broken
+widget and the guarded widget passed every case. The tests also check
+that an impossible completion is reported as inconclusive.
+
+Flutter dependencies stay in this example. The core package works with
+the Dart SDK alone.

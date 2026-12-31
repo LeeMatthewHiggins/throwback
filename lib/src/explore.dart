@@ -1,0 +1,161 @@
+import 'dart:convert';
+
+import 'replay.dart';
+import 'trace.dart';
+
+/// Exhaustion applies only to the caller's finite iterable.
+enum Outcome { passed, sampled, violation, inconclusive }
+
+final class Campaign {
+  Campaign._(List<ReplayResult> cases, this.exhausted, this.reason)
+    : results = List.unmodifiable(cases);
+  final List<ReplayResult> results;
+  final bool exhausted;
+  final String? reason;
+
+  Iterable<ReplayResult> get violations =>
+      results.where((r) => r.status == Status.violation);
+  Outcome get outcome {
+    if (violations.isNotEmpty) return Outcome.violation;
+    if (reason != null ||
+        results.isEmpty ||
+        results.any((r) => r.status == Status.inconclusive)) {
+      return Outcome.inconclusive;
+    }
+    return exhausted ? Outcome.passed : Outcome.sampled;
+  }
+}
+
+/// Try at most [maxCases] cases. The generator is read one item ahead to
+/// distinguish exhaustion from a sample. It must not block or perform I/O.
+Future<Campaign> explore(
+  Scenario scenario, {
+  int maxCases = 100,
+  Duration timeout = defaultTimeout,
+}) async {
+  if (timeout.isNegative) throw ArgumentError.value(timeout, 'timeout');
+  if (maxCases < 1) throw ArgumentError.value(maxCases, 'maxCases');
+  final results = <ReplayResult>[];
+  final generate = scenario.cases;
+  if (generate == null)
+    return Campaign._(results, false, 'No cases registered');
+  try {
+    for (final steps in generate()) {
+      if (results.length == maxCases) return Campaign._(results, false, null);
+      final result = await replay(
+        scenario,
+        scenario.trace(steps),
+        timeout: timeout,
+      );
+      results.add(result);
+      if (result.status == Status.inconclusive) {
+        return Campaign._(results, false, result.message);
+      }
+    }
+  } on Object catch (error) {
+    return Campaign._(
+      results,
+      false,
+      'Invalid generator output (${error.runtimeType})',
+    );
+  }
+  return Campaign._(
+    results,
+    true,
+    results.isEmpty ? 'No cases generated' : null,
+  );
+}
+
+final class Reduction {
+  const Reduction._(this.original, this.best, this.attempts, this.reason);
+  final ReplayResult original;
+  final ReplayResult best;
+  final int attempts;
+  final String reason;
+}
+
+Iterable<List<Step>> _deletions(List<Step> steps) sync* {
+  // Start with large deletions, then try removing individual actions.
+  for (var width = steps.length; width > 0; width ~/= 2) {
+    for (var i = 0; i + width <= steps.length; i++) {
+      yield [...steps.take(i), ...steps.skip(i + width)];
+    }
+  }
+}
+
+Iterable<List<Step>> _candidates(Scenario scenario, Trace trace) sync* {
+  final steps = trace.steps;
+  yield* _deletions(steps);
+  final simplify = scenario.simplify;
+  if (simplify == null) return;
+  for (final (index, step) in steps.indexed) {
+    for (final replacement in simplify(step)) {
+      yield [...steps]..[index] = replacement;
+    }
+  }
+}
+
+bool _simpler(List<Step> candidate, Trace best) =>
+    candidate.length < best.steps.length ||
+    jsonEncode(candidate).length < jsonEncode(best.steps).length;
+
+/// Greedily reduce a violation without changing its identity. Invalid traces,
+/// crashes and different violations are never accepted as improvements.
+Future<Reduction> shrink(
+  Scenario scenario,
+  ReplayResult failure, {
+  int maxAttempts = 100,
+  Duration budget = const Duration(seconds: 10),
+  Duration timeout = defaultTimeout,
+}) async {
+  if (failure.status != Status.violation ||
+      failure.trace.scenario != scenario.id ||
+      failure.trace.scenarioVersion != scenario.version ||
+      failure.trace.invariant != scenario.invariant) {
+    throw ArgumentError('Expected a violation from this scenario');
+  }
+  if (maxAttempts < 0 || budget.isNegative || timeout.isNegative) {
+    throw ArgumentError('Budgets must be non-negative');
+  }
+  var best = failure;
+  var attempts = 0;
+  Reduction finish(String reason) =>
+      Reduction._(failure, best, attempts, reason);
+  final timer = Stopwatch()..start();
+  search:
+  while (true) {
+    final choices = _candidates(scenario, best.trace).iterator;
+    while (true) {
+      if (attempts >= maxAttempts) return finish('attempt limit');
+      final remaining = budget - timer.elapsed;
+      if (remaining <= Duration.zero) return finish('time limit');
+      final List<Step> candidate;
+      try {
+        if (!choices.moveNext()) return finish('completed');
+        candidate = choices.current;
+      } on Object catch (error) {
+        return finish('Simplification stopped (${error.runtimeType})');
+      }
+      attempts++;
+      final Trace validated;
+      try {
+        validated = best.trace.withSteps(candidate);
+      } on FormatException {
+        continue;
+      }
+      if (!_simpler(validated.steps, best.trace)) continue;
+      final result = await replay(
+        scenario,
+        validated,
+        timeout: timeout == Duration.zero || remaining < timeout
+            ? remaining
+            : timeout,
+      );
+      if (timer.elapsed >= budget) return finish('time limit');
+      if (result.sameFailure(failure)) {
+        best = result;
+        continue search;
+      }
+    }
+  }
+}
