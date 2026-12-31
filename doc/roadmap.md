@@ -22,9 +22,9 @@ Throwback explores the actions a test controls, reduces failing sequences and sa
 
 ## Where Dallow fits
 
-Throwback and [Dallow](https://github.com/LeeMatthewHiggins/dallow/issues/77) have separate packages, releases and CI. Neither requires the other. A saved Throwback case is an ordinary regression test. [Dallow’s planned regression check](https://github.com/LeeMatthewHiggins/dallow/issues/79) could run that test against two revisions. Optional [affected-test hints](https://github.com/LeeMatthewHiggins/dallow/issues/78) could help order local runs. Missing or uncertain hints must never skip required tests.
+Throwback and [Dallow](https://github.com/LeeMatthewHiggins/dallow/issues/77) have separate packages, releases and CI. Neither requires the other. A saved Throwback trace becomes an ordinary regression test when a test file loads and checks it. [Dallow’s planned regression check](https://github.com/LeeMatthewHiggins/dallow/issues/79) could run that test against two revisions. Optional [affected-test hints](https://github.com/LeeMatthewHiggins/dallow/issues/78) could help order local runs. Missing or uncertain hints must never skip required tests.
 
-The [Blood testing guide](https://github.com/anomalyco/blood/blob/dev/docs/guide/testing.md) and [verification library](https://github.com/anomalyco/blood/blob/dev/pkg/verify/README.md) inspired this workflow. Throwback stores concrete choices because [Dart can change its random stream across releases](https://api.dart.dev/dart-math/Random/Random.html).
+The [comparison with Blood](blood.md) shows where the preview achieves its goals and where coverage depends on the test author. Throwback stores concrete choices because [Dart can change its random stream across releases](https://api.dart.dev/dart-math/Random/Random.html).
 
 ## After the preview
 
