@@ -1,0 +1,14 @@
+name: throwback_flutter_example
+description: Replay Throwback search traces in a Flutter widget test.
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+
+dev_dependencies:
+  flutter:
+    sdk: flutter
+  flutter_test:
+    sdk: flutter
+  throwback:
+    path: ../..

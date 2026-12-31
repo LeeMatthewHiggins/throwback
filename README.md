@@ -2,72 +2,140 @@
 
 **Fail once. Replay at will.**
 
-Throwback is a planned verification tool for Dart and Flutter. The goal is to turn an intermittent failure into a small regression test. You describe what must stay true. Throwback will try different inputs and event orders, reduce a failing case and save the steps so another developer can replay it.
+Throwback explores the inputs and event orders you give it, simplifies a failing case and saves the steps as JSON. Replay the same file against the original code and the fix. Run it in Dart or use it in a Flutter widget test.
 
-**Project status** — You can run the [search example](examples/stale_search.dart) today using only the Dart SDK. The `throwback` package and CLI are planned. Follow the [roadmap](#roadmap) for progress.
+This is a development preview. You supply the scenario, the property to check and the events you control. Throwback does not intercept arbitrary futures, network calls or isolate scheduling.
 
-## How Throwback works with Dallow
+## Try it in this checkout
 
-| Question | Owner |
-| --- | --- |
-| Which tests might a change affect? Would those tests catch a mutation or fail on the original bug? | [Dallow’s Fallow roadmap](https://github.com/LeeMatthewHiggins/dallow/issues/77) |
-| Which inputs or event orders break this property? Can I replay the smallest case we found? | Throwback |
-| Who discovers tests, runs assertions and reports the result? | `dart test` or `flutter test` |
-
-Throwback and Dallow are independent projects with separate releases and CI. They work together through ordinary regression tests. Once a developer commits the trace and test, [Dallow’s planned regression check](https://github.com/LeeMatthewHiggins/dallow/issues/79) can run them against both revisions. Later, optional [affected-test hints](https://github.com/LeeMatthewHiggins/dallow/issues/78) can help order local runs. Missing or uncertain hints must never skip required tests.
-
-## First milestone — the last search wins
-
-Type `dar` (A), then `dart` (B). B succeeds. A may succeed or fail. Once B has succeeded, the screen must keep showing B, even when A finishes late.
-
-Run this example from the project directory with a Dart 3 SDK. It uses two controlled futures, with no network calls or sleeps.
+Use Dart 3.11 or later. No global installation is needed.
 
 ```sh
-dart examples/stale_search.dart
+dart pub get
+dart run examples/stale_search.dart
+dart run throwback explore search.latest-result
+dart run throwback check
 ```
 
-| First to finish | A’s outcome | Buggy final view | With request guard |
+The example starts two searches, first `dar` and then `dart`. The second search succeeds. What if the older request finishes last? A broken controller overwrites the new result with stale data or an error. The guarded version ignores both late replies.
+
+| First to finish | A’s outcome | Broken final view | Guarded final view |
 | --- | --- | --- | --- |
 | A | Success | dart | dart |
 | A | Error | dart | dart |
 | B | Success | dar | dart |
-| B | Error | Error | dart |
+| B | Error | error | dart |
 
-The [saved case](examples/stale-search.json) is the last row. The fix checks the request number before updating the view on either completion path. The example exits successfully only if it reproduces the expected bug and verifies the fix. Its four cases are hand-written. The first release must discover both failures, save them and replay each through the standard test runners.
+The example checks both implementations. The default CLI entry point uses the guarded version, so all four cases should pass.
+
+### Catch a real failure
+
+```sh
+dart run examples/buggy.dart explore search.latest-result
+```
+
+This deliberately broken runner exits **1**. It finds both failures, reduces each one and starts a fresh Dart process to check that the same failure still occurs. Copy a replay command from the output, or compare the two controllers using a checked-in trace.
+
+```sh
+dart run examples/buggy.dart replay examples/stale-search.json
+dart run throwback replay examples/stale-search.json
+```
+
+The first command reports `stale-error` at step 4. The second passes. Try [the stale success](examples/stale-success.json) for the other failure, or [replay both in Flutter](example/flutter/README.md).
+
+### Keep a regression
+
+```sh
+dart run throwback save examples/stale-success.json --name late-success
+dart run throwback save examples/stale-success.json --name late-success --apply
+dart run throwback check
+dart test
+```
+
+The first command previews the destination. Review the input for sensitive values before applying. Throwback writes `test/regressions/late-success.json` once and refuses to overwrite an existing case. The [regression test](test/regression_test.dart) picks it up automatically. Remove that JSON file to drop the case.
+
+## Use it in another project
+
+Add this checkout as a local development dependency in your package.
+
+```sh
+dart pub add dev:throwback --path=../throwback
+```
+
+Create `tool/throwback.dart` in that package. Here is a small example with a deliberately broken counter.
+
+```dart
+import 'dart:io';
+import 'package:throwback/cli.dart';
+import 'package:throwback/throwback.dart';
+
+final counter = Scenario(
+  id: 'counter',
+  invariant: 'never-negative',
+  cases: () sync* {
+    yield [{'op': 'reset'}, {'op': 'decrement'}];
+  },
+  run: (run) {
+    var value = 0;
+    for (final step in run.steps) {
+      switch (step['op']) {
+        case 'reset':
+          value = 0;
+        case 'decrement':
+          value--;
+        default:
+          run.invalid('Unknown action');
+      }
+      if (value < 0) run.violate('underflow', expected: 0, actual: value);
+    }
+  },
+);
+
+Future<void> main(List<String> args) async {
+  exitCode = await runThrowback(args, [counter]);
+}
+```
+
+Run `dart run throwback explore counter`. The reduced trace should contain only `decrement`. Guard the decrement with `if (value > 0)` and replay the same file. Adapt the [test registration](test/regression_test.dart) to run saved traces in your ordinary test suite. For async operations, see how the [search example](examples/stale_search.dart) controls completions with `Completer`.
+
+## CLI reference
+
+| Command | Purpose |
+| --- | --- |
+| `explore <scenario>` | Run generated cases and reduce the first violation of each category. |
+| `replay <file>` | Replay the saved steps using the registered scenario. |
+| `save <file> --name <case>` | Replay and preview a regression. Add `--apply` to write it. |
+| `check` | Replay every JSON file directly under `test/regressions/`. An empty set is inconclusive. |
+
+Use `--json` for a machine-readable report. The defaults are `--max-cases 100`, `--max-shrinks 100` and `--timeout-ms 5000` per replay. The first two flags apply to exploration. Reductions have a ten-second budget per category.
+
+| Exit | Meaning |
+| --- | --- |
+| 0 | All listed cases passed, the bounded sample passed, or the requested save or preview succeeded. |
+| 1 | A scenario violated its invariant. |
+| 2 | Execution was inconclusive, for example an impossible sequence or timeout. |
+| 64 | Invalid invocation, unreadable trace format or unknown scenario. |
+
+A `sampled` result means more cases were available. Check `exhausted` when your job requires the entire list. An exhausted list covers only your generator’s declared inputs.
+
+## How replay works
+
+- A [v1 trace](examples/stale-search.json) contains the scenario ID and version, invariant ID and concrete steps. Keep the invariant stable when fixing a bug. Increment the scenario version when changing the meaning of its inputs.
+- Each call must start with fresh state. Consume `run.steps` in order. Call `run.invalid` for impossible histories and `run.violate` for genuine failures. Unexpected exceptions are inconclusive.
+- The reducer tries deleting blocks of steps and then calls your optional `simplify` function for shorter inputs. It keeps a candidate only if the scenario, version, invariant and failure category match. It may find a smaller case without finding the absolute minimum.
+- The CLI saves `original.json`, `reduced.json` and `report.json` under `.dart_tool/throwback/`. A confirmed reduction reproduces in a fresh process. For other outcomes, the replay command points to the original.
+- Use only trusted project code and synthetic inputs. Traces are data, with a 1 MiB limit, up to 4,096 steps and bounded nesting. The CLI runs your project’s `tool/throwback.dart`. Async timeouts cannot cancel external work or stop a synchronous loop.
+
+## Development
+
+```sh
+dart format --output=none --set-exit-if-changed lib bin tool examples test
+dart analyze --fatal-infos
+dart test
+```
+
+The [Flutter package](example/flutter) has its own dependencies and tests. The main package uses the Dart SDK alone.
 
 ## Roadmap
 
-Start with [Throwback’s first preview](https://github.com/LeeMatthewHiggins/throwback/milestone/1). Each epic below has linked sub-issues and acceptance criteria. Dart and Flutter work can proceed in parallel once the replay format is settled.
-
-1. **[Check what we can reuse](https://github.com/LeeMatthewHiggins/throwback/issues/1).** Try this example with [temporal_prop](https://pub.dev/packages/temporal_prop) and [its Flutter adapter](https://pub.dev/packages/temporal_prop_flutter). Compare [hegeltest](https://pub.dev/packages/hegeltest) for input generation and shrinking. Record which options can export concrete steps, preserve the same failure during reduction and replay in a fresh process. Prefer an adapter. If an existing package covers the whole workflow, publish a recipe and avoid maintaining another engine.
-2. **[Replay a known failure in Dart](https://github.com/LeeMatthewHiggins/throwback/issues/2).** Register a named scenario in `package:test`. Give each run a fresh controller and a fake repository. Save a second trace for the late success. Replay both failures from disk. Check that the fixed implementation passes both. A corrupt trace, missing registration or unconsumed event must fail the run with a clear reason.
-3. **[Discover and shrink](https://github.com/LeeMatthewHiggins/throwback/issues/3).** Enumerate the four cases. Then add an unrelated input and reduce the failing run by deleting actions and simplifying values. Accept a reduction only when it is a valid execution that fails the same invariant for the same reason. Keep the original trace if reduction times out. Recheck the result in a new process.
-4. **[Replay in Flutter](https://github.com/LeeMatthewHiggins/throwback/issues/4).** Use the same trace in a widget test. Drive text input, complete each fake request and [pump a frame](https://api.flutter.dev/flutter/flutter_test/WidgetTester/pump.html) explicitly. Assert visible text after each completion. Both implementations must match the table. The Dart library must remain usable without a Flutter SDK.
-5. **[Make it a regression test](https://github.com/LeeMatthewHiggins/throwback/issues/5).** Use the `throwback` CLI to explore scenarios, replay a failure and save a reviewed case under `test/regressions/`. Show the exact local replay command on failure. A clean checkout must run saved cases with its usual test command and no global install.
-
-## Replay contract
-
-Borrow [Blood’s testing workflow](https://github.com/anomalyco/blood/blob/dev/docs/guide/testing.md) and its [failure identity and replay design](https://github.com/anomalyco/blood/blob/dev/pkg/verify/README.md). Use a small, inspectable JSON format for Dart.
-
-- **Trace.** Record the schema version, scenario ID and version, invariant ID, concrete inputs, completion order and any logical clock advances. A seed helps exploration, but [Dart may change its random stream between releases](https://api.dart.dev/dart-math/Random/Random.html). Replay consumes recorded decisions without drawing new ones.
-- **Evidence.** Store expected and observed state, failure category, failing step, SDK versions, revision, seed, budget and reduction statistics separately. The same trace should pass after the fix. Never use a saved bad result as the expected value.
-- **Control.** Only registered actions, injected clocks, controlled futures and explicit widget frames are in scope. Reject unknown versions, duplicate completions and impossible event orders. A timeout, mismatch or uncontrolled operation makes a run inconclusive. Real network traffic, native callbacks and arbitrary isolate scheduling are outside the first release.
-- **Privacy.** Keep traces local, bounded and data-only. Never execute commands or load files named by a trace. Use synthetic values and require review before committing a case. Strip sensitive values from reports.
-
-## CI and release criteria
-
-The [preview release epic](https://github.com/LeeMatthewHiggins/throwback/issues/6) tracks the checks below.
-
-On every PR, replay saved cases and run a small fixed exploration budget. Keep the existing unit and widget suites. Run larger campaigns nightly, retaining a reduced trace and JSON report on failure. Use the [Dart test event stream](https://github.com/dart-lang/test/blob/master/pkgs/test/doc/json_reporter.md) to link failures to tests.
-
-Report each result as **violation**, **all listed cases passed**, **sample passed**, or **inconclusive**. Always show the scenario, bounds and case count. Fail CI on violations and on any required run that could not finish. A successful sample says nothing about untried schedules.
-
-Before tagging a preview, replay both failures in fresh Dart and Flutter processes on Linux and macOS. Require identical outcomes across ten repeats, no live services, no sleeps and a test for each invalid-trace case. Confirm that a second developer can reproduce a failure from a clean checkout with the trace and pinned dependencies.
-
-## After the first release
-
-The [next set of experiments](https://github.com/LeeMatthewHiggins/throwback/issues/7) builds on the same trace format.
-
-- Add property generators, input fuzzing and differential checks against a reference implementation. Prioritise previously failing examples in watch mode.
-- Extend scheduling to virtual timers, cancellation and retries. Try a debounce race in a real Flutter application before expanding the API.
-- Explore finite state machines with explicit state and depth limits. Report exhaustive results only for a fully enumerated declared model. Keep sampled and budget-limited runs distinct.
+Read the [design and roadmap](doc/roadmap.md) and [why Throwback owns replay](doc/reuse.md). [Dallow](https://github.com/LeeMatthewHiggins/dallow) handles static analysis and test impact independently.
