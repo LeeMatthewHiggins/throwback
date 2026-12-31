@@ -16,6 +16,11 @@ export 'src/files.dart' show loadTrace, regressionFiles;
 final _parser = ArgParser()
   ..addFlag('help', abbr: 'h', negatable: false, help: 'Show usage.')
   ..addFlag('json', negatable: false, help: 'Print a single JSON report.')
+  ..addFlag(
+    'strict',
+    negatable: false,
+    help: 'Require a check in each case and full exploration (explore only).',
+  )
   ..addOption(
     'max-cases',
     defaultsTo: '100',
@@ -42,7 +47,7 @@ final throwbackUsage = '''Throwback • Repeatable failures for Dart and Flutter
 
 Run from a trusted project with a tool/throwback.dart entry point.
 
-  dart run throwback explore <scenario>
+  dart run throwback explore <scenario> [--strict]
   dart run throwback replay <trace.json>
   dart run throwback check
   dart run throwback save <trace.json> --name <case> [--apply]
@@ -125,6 +130,7 @@ int _emit(_Json report, bool machine, {int? code}) {
       switch (report['status']) {
         'violation' => 1,
         'inconclusive' => 2,
+        'sampled' when report['strict'] == true => 2,
         _ => 0,
       };
   if (machine) {
@@ -171,6 +177,9 @@ final class _Runner {
     final command = args.rest.firstOrNull;
     if (command != 'save' && (args.wasParsed('name') || args.flag('apply'))) {
       throw const FormatException('--name and --apply only work with save');
+    }
+    if (command != 'explore' && args.flag('strict')) {
+      throw const FormatException('--strict only works with explore');
     }
     if (command != 'explore' &&
         (args.wasParsed('max-cases') || args.wasParsed('max-shrinks'))) {
@@ -276,7 +285,16 @@ final class _Runner {
   Future<_Json> _explore(Scenario scenario) async {
     final limit = _int(args, 'max-cases');
     final attempts = _int(args, 'max-shrinks', minimum: 0);
-    final campaign = await explore(scenario, maxCases: limit, timeout: timeout);
+    final strict = args.flag('strict');
+    final campaign = await explore(
+      scenario,
+      maxCases: limit,
+      timeout: timeout,
+      requireCheck: strict,
+    );
+    final reason = strict && campaign.outcome == Outcome.sampled
+        ? 'Strict exploration requires all cases to run'
+        : campaign.reason;
     final seen = <String>{};
     final failures = <_Json>[];
     for (final violation in campaign.violations) {
@@ -287,6 +305,7 @@ final class _Runner {
     final broken = campaign.violations.length;
     return {
       'status': campaign.outcome.name,
+      'strict': strict,
       'scenario': scenario.id,
       'invariant': scenario.invariant,
       'cases': count,
@@ -301,8 +320,8 @@ final class _Runner {
       'failures': failures,
       'message':
           '${scenario.id} · ${_count(count, 'case')} · ${_count(campaign.checks, 'check')} · ${_count(broken, 'violation')}'
-          '${campaign.reason == null ? "" : " · ${campaign.reason}"}',
-      if (campaign.reason != null) 'reason': campaign.reason,
+          '${reason == null ? "" : " · $reason"}',
+      if (reason != null) 'reason': reason,
     };
   }
 

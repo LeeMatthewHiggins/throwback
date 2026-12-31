@@ -24,7 +24,7 @@ dart run throwback explore search.latest-result --max-cases 4 --json
 
 **The first two cases both finish in request order.** Throwback tries cases in the order you provide. It does not randomly sample them or prioritise unusual event orders. Declaring the missing order as required coverage prevents a green result here. Without a declaration a partial run can still exit 0.
 
-The four-case run exercises the late replies. It still says nothing about cancellation, a failed second request or a third search. For a finite list, require `status == "passed"` and `exhausted == true` in the exploration report. In a separate test, check that the generator actually covers the intended combinations, as the [search tests](../test/search_test.dart) do.
+The four-case run exercises the late replies. It still says nothing about cancellation, a failed second request or a third search. Use `explore --strict` in CI to require checks and a complete run over a finite list. In a separate test, check that the generator actually covers the intended combinations, as the [search tests](../test/search_test.dart) do.
 
 ## What the two tools provide
 

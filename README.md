@@ -117,7 +117,7 @@ Exploration reports `checks`, `coverage` and `missingCoverage` in JSON. A missin
 
 | Command | Purpose |
 | --- | --- |
-| `explore <scenario>` | Run the supplied cases in order and reduce the first violation of each category. |
+| `explore <scenario> [--strict]` | Run the supplied cases in order and reduce the first violation of each category. |
 | `replay <file>` | Replay the saved steps using the registered scenario. |
 | `save <file> --name <case>` | Replay and preview a regression. Add `--apply` to write it. |
 | `check` | Replay JSON files directly under `test/regressions/` in filename order. An empty set is inconclusive. A malformed file stops the command. |
@@ -126,12 +126,20 @@ Use `--json` for a machine-readable report. The defaults are `--max-cases 100`, 
 
 | Exit | Meaning |
 | --- | --- |
-| 0 | All listed cases passed, the bounded sample passed, or the requested save or preview succeeded. |
+| 0 | All listed cases passed, a non-strict sample passed, or the requested save or preview succeeded. |
 | 1 | A scenario violated its invariant. |
-| 2 | Execution was inconclusive, for example an impossible sequence or timeout. |
+| 2 | Execution was inconclusive, or a strict run stopped at a sample. |
 | 64 | Invalid invocation, unreadable trace format or unknown scenario. |
 
-**A zero exit can mean a partial run.** `sampled` means Throwback reached the case limit and tried only the first part of the list. Missing required coverage takes precedence over a successful sample. For full-list CI, use `dart run throwback explore <scenario> --json` and require both `status == "passed"` and `exhausted == true`. This covers only the cases your generator supplied. [See how the order changes the result](doc/blood.md#a-passing-run-that-misses-both-bugs).
+### Require a complete run in CI
+
+```sh
+dart run throwback explore search.latest-result --strict
+```
+
+With `--strict`, every case must call `run.check`, the generator must finish and all required events must occur. A sample still reports `sampled` but exits 2. Try `--max-cases 3` to see it. Without `--strict`, that sample exits 0. Missing required coverage is inconclusive in either mode, and a violation always exits 1.
+
+A complete run only covers the cases you supplied. [See how the order changes the result](doc/blood.md#a-passing-run-that-misses-both-bugs).
 
 ## How replay works
 
