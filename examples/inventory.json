@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "scenario": "inventory",
+  "scenarioVersion": 1,
+  "invariant": "nonnegative",
+  "steps": [
+    {"op": "open", "stock": 1},
+    {"op": "take"},
+    {"op": "take"}
+  ]
+}
