@@ -28,11 +28,14 @@ jobs:
         with:
           sdk: '3.12.2'
       - run: dart pub get --enforce-lockfile
-      - run: dart format --output=none --set-exit-if-changed lib bin tool examples test
+      - run: dart format --output=none --set-exit-if-changed lib bin tool examples example/throwback.dart test
       - run: dart analyze --fatal-infos
       - run: dart test
       - name: Require all checked search cases and a late reply
         run: dart run throwback explore search.latest-result --strict
+      - run: dart run example/throwback.dart
+      - run: dart pub publish --dry-run
+        if: matrix.os == 'ubuntu-latest'
       - name: Repeat the search cases in ten fresh processes
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         shell: bash
