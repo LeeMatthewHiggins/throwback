@@ -148,6 +148,8 @@ Exploration reports `checks`, `coverage` and `missingCoverage` in JSON. A missin
 
 ## CLI reference
 
+Run `dart run throwback --help` to list commands. Use `dart run throwback explore --help` or `dart run throwback help save` for command-specific options.
+
 | Command | Purpose |
 | --- | --- |
 | `explore <scenario> [--strict]` | Run the supplied cases or seeded draws and reduce the first violation of each category. |
@@ -183,6 +185,8 @@ Seeded generation is always a sample, even after the last requested draw. Use st
 - Use only trusted project code and synthetic inputs. Traces are data, with a 1 MiB limit, up to 4,096 steps and bounded nesting. The CLI runs your project’s `tool/throwback.dart`. Async timeouts cannot cancel external work or stop a synchronous loop.
 
 ## Development
+
+The CLI follows [Very Good CLI’s Dart template](https://cli.vgv.dev/docs/templates/dart_cli). Each command owns its flags and returns a report for the shared text and JSON output. The [development guide](doc/development.md) explains how to run both test suites with Very Good CLI.
 
 ```sh
 dart format --output=none --set-exit-if-changed lib bin tool examples example/throwback.dart test

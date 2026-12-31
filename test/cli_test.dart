@@ -42,6 +42,81 @@ void main() {
     return json;
   }
 
+  test('command help works without a project entry point', () async {
+    Future<String> help(List<String> args) async {
+      final result = await Process.run(Platform.resolvedExecutable, [
+        File('bin/throwback.dart').absolute.path,
+        ...args,
+      ], workingDirectory: root.path);
+      expect(result.exitCode, 0, reason: result.stderr as String);
+      return result.stdout as String;
+    }
+
+    final explore = await help(['explore', '--help']);
+    expect(explore, contains('explore <scenario>'));
+    expect(explore, contains('--strict'));
+    expect(explore, isNot(contains('--apply')));
+    final save = await help(['help', 'save']);
+    expect(save, contains('--apply'));
+    expect(save, isNot(contains('--strict')));
+  });
+
+  test('legacy option order still respects command boundaries', () async {
+    final report = await cli([
+      '--max-cases',
+      '4',
+      '--strict',
+      'explore',
+      scenario,
+      '--timeout-ms',
+      '6000',
+    ]);
+    expect(report['status'], 'passed');
+    expect(report['maxCases'], 4);
+    expect(report['timeoutMs'], 6000);
+    expect(report['strict'], isTrue);
+    final preview = await cli(['--name', 'late-error', 'save', trace.path]);
+    expect(preview['status'], 'preview');
+    await cli(['--strict', 'check'], code: 64);
+    await cli(['--name', 'test', 'replay', trace.path], code: 64);
+  });
+
+  test('the option terminator protects literal filenames', () async {
+    trace.copySync(p.join(root.path, '--json'));
+    final text = await Process.run(Platform.resolvedExecutable, [
+      guarded,
+      'replay',
+      '--',
+      '--json',
+    ], workingDirectory: root.path);
+    expect(text.exitCode, 0, reason: text.stderr as String);
+    expect(text.stdout, contains('Throwback · passed'));
+    final json = await Process.run(Platform.resolvedExecutable, [
+      guarded,
+      '--json',
+      '--',
+      'replay',
+      trace.path,
+    ], workingDirectory: root.path);
+    expect(json.exitCode, 0, reason: json.stderr as String);
+    expect((jsonDecode(json.stdout as String) as _Json)['status'], 'passed');
+  });
+
+  test('usage failures return a single redacted JSON report', () async {
+    for (final args in <List<String>>[
+      [],
+      ['private-value'],
+      ['replay'],
+      ['check', 'extra'],
+      ['save', trace.path],
+      ['explore', scenario, '--timeout-ms', '0'],
+    ]) {
+      final report = await cli(args, code: 64);
+      expect(report['status'], 'inconclusive');
+      expect(report['message'], isNot(contains('private-value')));
+    }
+  });
+
   test(
     'exploration confirms each category separately outside the runner',
     () async {

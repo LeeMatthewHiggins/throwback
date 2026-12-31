@@ -5,8 +5,12 @@ import 'package:throwback/cli.dart';
 /// Always load the current project's trusted entry point, never a path from
 /// the trace. The entry point can also run directly via dart run.
 Future<void> main(List<String> args) async {
-  if (args.isEmpty || args.first == '--help' || args.first == '-h') {
-    stdout.writeln(throwbackUsage);
+  final options = args.takeWhile((arg) => arg != '--');
+  if (args.isEmpty ||
+      args.first == 'help' ||
+      options.contains('--help') ||
+      options.contains('-h')) {
+    exitCode = await runThrowback(args, const []);
     return;
   }
   const runner = 'tool/throwback.dart';

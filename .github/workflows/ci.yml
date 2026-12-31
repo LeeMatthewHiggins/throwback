@@ -11,6 +11,9 @@ on:
 permissions:
   contents: read
 
+env:
+  VERY_GOOD_CLI_VERSION: '1.4.0'
+
 jobs:
   dart:
     name: Dart (${{ matrix.os }})
@@ -30,7 +33,13 @@ jobs:
       - run: dart pub get --enforce-lockfile
       - run: dart format --output=none --set-exit-if-changed lib bin tool examples example/throwback.dart test
       - run: dart analyze --fatal-infos
+      - name: Run Dart tests with Very Good CLI
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          dart pub global activate very_good_cli "$VERY_GOOD_CLI_VERSION"
+          dart pub global run very_good_cli:very_good dart test --no-optimization
       - run: dart test
+        if: matrix.os == 'macos-latest'
       - name: Require all checked search cases and a late reply
         run: dart run throwback explore search.latest-result --strict
       - run: dart run example/throwback.dart
@@ -66,7 +75,13 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - run: dart format --output=none --set-exit-if-changed test
       - run: flutter analyze --no-pub --fatal-infos
+      - name: Run Flutter tests with Very Good CLI
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          dart pub global activate very_good_cli "$VERY_GOOD_CLI_VERSION"
+          dart pub global run very_good_cli:very_good test --no-optimization
       - run: flutter test --no-pub
+        if: matrix.os == 'macos-latest'
       - name: Repeat the widget cases in ten fresh processes
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         shell: bash
