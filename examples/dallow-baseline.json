@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "scenario": "baseline-schema",
+  "scenarioVersion": 1,
+  "invariant": "malformed-data-raises-gate-exception",
+  "steps": [
+    {
+      "op": "replace",
+      "field": "kind",
+      "value": 7
+    }
+  ]
+}
