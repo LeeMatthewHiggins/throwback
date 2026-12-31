@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "scenario": "search.debounce",
+  "scenarioVersion": 1,
+  "invariant": "latest-query-visible",
+  "steps": [
+    {"op": "type", "query": "dar"},
+    {"op": "advance", "ms": 300},
+    {"op": "type", "query": "dart"},
+    {"op": "advance", "ms": 550}
+  ]
+}
