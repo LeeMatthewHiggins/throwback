@@ -13,7 +13,9 @@ flutter test
 The [test](test/stale_search_test.dart) types `dar` (A) and then `dart` (B).
 It reads the [late error](../../examples/stale-search.json) and
 [late success](../../examples/stale-success.json) traces directly.
-Reversing the completions gives two more cases.
+Reversing the completions gives two more cases. The separate
+[debounce test](test/debounce_test.dart) uses a [virtual clock](../../doc/clock.md)
+to replay an older request retrying after a newer search succeeds.
 
 Each run starts with a fresh widget and a new instance of the same
 [fake service](../../examples/search_replay.dart) the Dart example uses.

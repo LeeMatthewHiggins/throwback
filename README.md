@@ -8,9 +8,27 @@ You write a **scenario** that supplies possible inputs or event orders and check
 
 ## What comes from Blood?
 
-[Blood](https://github.com/anomalyco/blood) inspired the idea of connecting exploration, shrinking, replay and regression testing. Throwback brings part of that workflow to the existing Dart and Flutter test runners. Its strongest feature is reproducing a failure you can describe. Its biggest gap is finding cases you have not thought of yet.
+[Blood](https://github.com/anomalyco/blood) inspired the idea of connecting exploration, shrinking, replay and regression testing. Throwback brings part of that workflow to the existing Dart and Flutter test runners. Its strongest feature is reproducing a failure you can describe. You define the rules and expose the actions Throwback can explore.
 
 [Compare Throwback with Blood](doc/blood.md) and see why **two passing cases can miss both bugs**.
+
+## From a failure to a regression test
+
+```text
+Write a scenario and a rule
+           |
+        Explore ── incomplete or sampled ── inspect coverage and limits
+           |
+       Violation ── shrink ── confirm in a fresh process
+                                   |
+                         Review the JSON trace
+                                   |
+                    Fix the code and replay the trace
+                                   |
+                      Save it and run it in CI
+```
+
+If the shorter trace fails to reproduce, the CLI recommends the original. You decide which inputs are safe to save. A complete pass only covers the declared cases.
 
 ## Try it in this checkout
 
@@ -105,11 +123,22 @@ Future<void> main(List<String> args) async {
 
 Run `dart run throwback explore counter`. The reduced trace should contain only `decrement`. Guard the decrement with `if (value > 0)` and replay the same file. Adapt the [test registration](test/regression_test.dart) to run saved traces in your ordinary test suite. For async operations, see how the [search example](examples/stale_search.dart) uses a [fake service](examples/search_replay.dart) to complete requests in trace order.
 
+## Choose an example
+
+| What do you want to test? | Start here |
+| --- | --- |
+| What if requests finish out of order? | [Controlled requests](doc/requests.md) and [Flutter replay](example/flutter/README.md) |
+| Could a retry overwrite a newer search? | [Virtual time and debounce](doc/clock.md) |
+| What happens at the edge of a valid range? | [Seeded inputs](doc/generation.md) |
+| Does my binary search agree with a linear scan? | [Differential testing](doc/differential.md) |
+| Can a sequence of operations make stock negative? | [Bounded state exploration](doc/model.md) |
+| Has this found a real bug? | [Reproduce the Dallow parser failure](doc/dallow.md) |
+
 ## Require evidence
 
 `requireCheck: true` makes a replay inconclusive if it finishes without evaluating a `run.check`. A false condition reports a violation. Older scenarios that only call `run.violate` can still run without opting in.
 
-To require an event across a set of cases, declare `requiredCoverage: const {'late-reply'}` on the scenario. Call `run.cover('late-reply')` where the event occurs. In the [search example](examples/search_replay.dart), that means an older request finished after the latest one succeeded. Use fixed names rather than input data.
+To require an event across a set of cases, declare `requiredCoverage: const {'late-reply'}` on the scenario. Call `run.cover('late-reply')` where the event occurs. In the [search example](examples/search_replay.dart), that means an older request finished after the latest one succeeded. Use stable names such as `late-reply`. Never put user data in a label.
 
 Exploration reports `checks`, `coverage` and `missingCoverage` in JSON. A missing event makes the run inconclusive unless a violation already establishes a failure. Individual traces can still replay without hitting every event. These checks tell you which rules ran and which events the harness reported. You still choose the rules.
 
@@ -117,7 +146,7 @@ Exploration reports `checks`, `coverage` and `missingCoverage` in JSON. A missin
 
 | Command | Purpose |
 | --- | --- |
-| `explore <scenario> [--strict]` | Run the supplied cases in order and reduce the first violation of each category. |
+| `explore <scenario> [--strict]` | Run the supplied cases or seeded draws and reduce the first violation of each category. |
 | `replay <file>` | Replay the saved steps using the registered scenario. |
 | `save <file> --name <case>` | Replay and preview a regression. Add `--apply` to write it. |
 | `check` | Replay JSON files directly under `test/regressions/` in filename order. An empty set is inconclusive. A malformed file stops the command. |
@@ -139,7 +168,7 @@ dart run throwback explore search.latest-result --strict
 
 With `--strict`, every case must call `run.check`, the generator must finish and all required events must occur. A sample still reports `sampled` but exits 2. Try `--max-cases 3` to see it. Without `--strict`, that sample exits 0. Missing required coverage is inconclusive in either mode, and a violation always exits 1.
 
-A complete run only covers the cases you supplied. [See how the order changes the result](doc/blood.md#a-passing-run-that-misses-both-bugs).
+Seeded generation is always a sample, even after the last requested draw. Use strict mode for finite case lists. [See how the order changes the result](doc/blood.md#a-passing-run-that-misses-both-bugs).
 
 ## How replay works
 

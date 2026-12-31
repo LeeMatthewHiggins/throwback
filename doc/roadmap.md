@@ -26,10 +26,19 @@ Throwback and [Dallow](https://github.com/LeeMatthewHiggins/dallow/issues/77) ha
 
 The [comparison with Blood](blood.md) shows where the preview achieves its goals and where coverage depends on the test author. Throwback stores concrete choices because [Dart can change its random stream across releases](https://api.dart.dev/dart-math/Random/Random.html).
 
+## Verification priorities for 0.0.1
+
+| Priority | What you can try | Issues |
+| --- | --- | --- |
+| P0 | [Require checks and named events](../README.md#require-evidence) and [reject partial runs in CI](../README.md#require-a-complete-run-in-ci) | [#32](https://github.com/LeeMatthewHiggins/throwback/issues/32), [#33](https://github.com/LeeMatthewHiggins/throwback/issues/33) |
+| P1 | [Generate inputs](generation.md), [control pending requests](requests.md) and [advance virtual time](clock.md) | [#34](https://github.com/LeeMatthewHiggins/throwback/issues/34), [#36](https://github.com/LeeMatthewHiggins/throwback/issues/36), [#26](https://github.com/LeeMatthewHiggins/throwback/issues/26) |
+| P1 | [Reproduce a real Dallow bug](dallow.md) | [#35](https://github.com/LeeMatthewHiggins/throwback/issues/35) |
+| P2 | [Compare two implementations](differential.md) and [explore a finite model](model.md) | [#25](https://github.com/LeeMatthewHiggins/throwback/issues/25), [#28](https://github.com/LeeMatthewHiggins/throwback/issues/28) |
+| P2 | [Follow a failure into CI](../README.md#from-a-failure-to-a-regression-test) and [repeat the package experiments](reuse.md) | [#37](https://github.com/LeeMatthewHiggins/throwback/issues/37), [#9](https://github.com/LeeMatthewHiggins/throwback/issues/9) |
+
 ## After the preview
 
-The [next set of experiments](https://github.com/LeeMatthewHiggins/throwback/issues/7) builds on the same trace format.
-
-- Add property generators, input fuzzing and differential checks against a reference implementation. Run previously failing examples first in watch mode.
-- Extend scheduling to virtual timers, cancellation and retries. Try a debounce race in a real Flutter application before expanding the API.
-- Explore finite state machines with explicit state and depth limits. Claim exhaustive coverage only for a fully enumerated declared model.
+- [Watch mode](https://github.com/LeeMatthewHiggins/throwback/issues/27) could rerun previous failures first after an edit.
+- [Longer scheduled searches](https://github.com/LeeMatthewHiggins/throwback/issues/22) need explicit budgets and a policy for retaining synthetic traces.
+- Explore how to generate legal action sequences from constraints. Today the author must encode those rules.
+- Collect independent [clean-checkout feedback](https://github.com/LeeMatthewHiggins/throwback/issues/24) from another developer.
