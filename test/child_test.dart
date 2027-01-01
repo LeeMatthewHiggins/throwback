@@ -21,6 +21,8 @@ void main() {
     report = jsonEncode({
       'schemaVersion': 1,
       ...failure.toJson(),
+      'path': 'case.json',
+      'traceDigest': failure.trace.digest,
       'cases': 1,
       'exitCode': 1,
     });
@@ -48,7 +50,13 @@ void main() {
   String confirmation(int code) {
     final text = utf8.decode(bytes.takeBytes());
     expect(text, report);
-    return classifyReplay(code, text, failure.failureIdentity);
+    return classifyReplay(
+      code,
+      text,
+      failure.failureIdentity,
+      path: 'case.json',
+      digest: failure.trace.digest,
+    );
   }
 
   test('normal shutdown delivers the complete worker report', () async {
