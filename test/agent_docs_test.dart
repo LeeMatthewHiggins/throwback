@@ -9,6 +9,9 @@ void main() {
   const referencePath = 'tool/TOOL.md';
   final skill = File(skillPath).readAsStringSync();
   final reference = File(referencePath).readAsStringSync();
+  final skillExamples = RegExp(
+    r'dart run throwback ([^`\n]+)',
+  ).allMatches(skill).map((match) => match[0]!).toSet();
   final runner = ThrowbackCommandRunner(const {});
   final commands = runner.commands.values.where((command) => !command.hidden);
 
@@ -30,10 +33,9 @@ void main() {
   });
 
   test('skill examples use the registered commands and options', () {
-    final examples = RegExp(r'dart run throwback ([^`\n]+)').allMatches(skill);
     final used = <String>{};
-    for (final example in examples) {
-      final args = runner.argParser.parse(example[1]!.split(' '));
+    for (final example in skillExamples) {
+      final args = runner.argParser.parse(example.split(' ').skip(3));
       used.add(args.command!.name!);
     }
     expect(used, containsAll(commands.map((command) => command.name)));
@@ -61,23 +63,33 @@ void main() {
       final line = const LineSplitter()
           .convert(reference)
           .singleWhere((line) => line.startsWith(prefix));
-      final args = line.split(' ').skip(1).toList();
-      // Never execute Markdown as shell code or write a regression from a test.
-      expect(args, isNot(contains('--apply')));
-      final result = await Process.run(Platform.resolvedExecutable, args);
-      expect(result.exitCode, 0, reason: '${result.stderr}\n${result.stdout}');
-      final report =
-          jsonDecode(result.stdout as String) as Map<String, Object?>;
-      expect(report['schemaVersion'], 1);
-      expect(report['exitCode'], result.exitCode);
-      expect(report['status'], name == 'save' ? 'preview' : 'passed');
-      if (name == 'explore') {
-        expect(report['strict'], isTrue);
-        expect(report['exhausted'], isTrue);
-        expect(report['checks'], greaterThan(0));
-        expect(report['missingCoverage'], isEmpty);
-      } else if (name == 'save') {
-        expect(report['replayStatus'], 'passed');
+      final examples = {
+        line,
+        ...skillExamples.where((s) => s.startsWith(prefix)),
+      };
+      for (final example in examples) {
+        final args = example.split(' ').skip(1).toList();
+        // Never execute Markdown as shell code or write a regression from a test.
+        expect(args, isNot(contains('--apply')));
+        final result = await Process.run(Platform.resolvedExecutable, args);
+        expect(
+          result.exitCode,
+          0,
+          reason: '${result.stderr}\n${result.stdout}',
+        );
+        final report =
+            jsonDecode(result.stdout as String) as Map<String, Object?>;
+        expect(report['schemaVersion'], 1);
+        expect(report['exitCode'], result.exitCode);
+        expect(report['status'], name == 'save' ? 'preview' : 'passed');
+        if (name == 'explore') {
+          expect(report['strict'], isTrue);
+          expect(report['exhausted'], isTrue);
+          expect(report['checks'], greaterThan(0));
+          expect(report['missingCoverage'], isEmpty);
+        } else if (name == 'save') {
+          expect(report['replayStatus'], 'passed');
+        }
       }
     });
   }

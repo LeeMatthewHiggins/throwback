@@ -47,15 +47,15 @@ dart run throwback check --json
 
 Check both the process exit code and the JSON fields `schemaVersion`
 (currently 1), `status`, `exitCode` and `message`. Help prints text.
-If the runner fails to start or the report is missing or malformed, stop
-and diagnose the invocation.
+A missing entry point exits 64 with a message on stderr, even with
+`--json`. If the report is missing or malformed, diagnose the invocation.
 
 | Exit | Meaning |
 | --- | --- |
 | `0` | `passed`, a non-strict `sampled` run, `preview`, `saved` or help. |
 | `1` | `violation`. At least one invariant failed. |
 | `2` | `inconclusive` or a strict run that returned `sampled`. |
-| `64` | Usage or input error, such as a missing entry point, unknown scenario or malformed trace. |
+| `64` | Usage or input error, such as an unknown scenario or malformed trace. The JSON status is `inconclusive` when a report is available. |
 
 - **Explore** reports `cases`, `checks`, `coverage`, `missingCoverage`,
   `exhausted`, `violations` and `failures`. A finite run can pass only
