@@ -283,7 +283,7 @@ Run `dart run throwback --help` to list commands. Use `dart run throwback explor
 | `replay <file>` | Replay the saved steps using the registered scenario. |
 | `save <file> --name <case> [--dart-test]` | Preview a fixture and optional Dart test. Add `--apply` to write them. |
 | `watch <scenario>` | Check saved failures, regressions and exploration again after edits. |
-| `check` | Replay JSON files directly under `test/regressions/` in filename order. An empty set is inconclusive. A malformed file stops the command. |
+| `check` | Replay JSON files directly under `test/regressions/` in filename order. A completed run lists every failed or inconclusive case. An empty set is inconclusive. A malformed file stops the command. |
 
 Use `--runner` with a trusted, project-relative `.dart` file for a different registration. Quote paths containing spaces, for example `dart run throwback --runner 'tool/other search.dart' replay 'cases/late reply.json'`. Pass a literal filename starting with a dash after `--`. Replay uses the trace’s concrete steps. Trace data cannot select scripts or commands.
 
