@@ -272,8 +272,12 @@ Future<void> main(List<String> args) async {
       String? previous;
 
       Future<void> cycle(String verdict) async {
-        await _until(lines, errors, 'running');
-        final output = await _until(lines, errors, verdict);
+        final events = await _until(lines, errors, verdict);
+        // An edit can interrupt a cycle after its replays. Only the last
+        // start belongs to this verdict. Keep every replay within that run.
+        final start = events.lastIndexOf('Watch · running');
+        expect(start, greaterThanOrEqualTo(0), reason: events.join('\n'));
+        final output = events.skip(start + 1);
         final replays = output
             .where((line) => line.startsWith('Watch · replay '))
             .map((line) => line.split(' · ')[1].substring('replay '.length));
@@ -301,9 +305,9 @@ Future<void> main(List<String> args) async {
         }
 
         // Interrupt a run in which both priority traces have already passed.
-        // The next completed run must still replay the previous failure.
+        // Leave those lines in the stream so the next assertion sees both
+        // the interrupted and completed runs.
         app.writeAsStringSync(_blocking);
-        await _until(lines, errors, 'running');
         await waitForBlockedCheck();
         app.writeAsStringSync(_fixed);
         await cycle('inconclusive');
