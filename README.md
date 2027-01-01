@@ -20,6 +20,12 @@ dart pub add dev:throwback
 dart run throwback --help
 ```
 
+**Check your version.** If pub installs [0.0.3](https://github.com/LeeMatthewHiggins/throwback/blob/v0.0.3/README.md),
+follow that version’s instructions. The examples below use the checkout.
+`watch`, `save --dart-test` and `--runner` require code newer than 0.0.3.
+Check `dart run throwback --help` and `dart run throwback save --help`
+before using them.
+
 All scenario commands run from the project root without global activation
 or Dallow. For a standalone launcher, optionally run
 `dart pub global activate throwback` and use `throwback --help` or
@@ -194,6 +200,8 @@ Run `dart run throwback explore counter`. The reduced trace should contain only 
 
 ### Add a test in a Dart package
 
+Generating a test requires the checkout or a version newer than 0.0.3.
+
 If your test suite already [loads saved traces](test/regression_test.dart), save just the JSON as above. Otherwise, add `dev:test` to the project and use `--dart-test` to create a test alongside the fixture. Replace `case.json` with the trace you reviewed.
 
 ```sh
@@ -312,6 +320,9 @@ The [search scenario](examples/stale_search.dart) sets `recordSyntheticState: tr
 ## Development
 
 The CLI follows [Very Good CLI’s Dart template](https://cli.vgv.dev/docs/templates/dart_cli). Each command owns its flags and returns a report for the shared text and JSON output. The [development guide](doc/development.md) explains how to run both test suites with Very Good CLI.
+
+For the same formatting as CI, use [Dart 3.12.2](doc/development.md#run-the-tests).
+The Flutter example uses Flutter 3.44.4.
 
 ```sh
 dart format --output=none --set-exit-if-changed lib bin tool examples example/throwback.dart test
