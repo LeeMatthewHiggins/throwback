@@ -49,9 +49,11 @@ verify_diagnostic() {
   jq -e --arg reason "$2" '
     .valid == false and .reason == $reason and .expected.cases == 4
   ' "$dir/result.json" >/dev/null
-  if grep -R -q 'PRIVATE_INPUT' "$dir" "$RUNNER_TEMP/log"; then exit 1; fi
+  if grep -R -q 'PRIVATE' "$dir" "$RUNNER_TEMP/log"; then exit 1; fi
 }
 
+probe='{"failures":[{"category":"stale-success","original":".dart_tool/throwback/failure-PRIVATEINPUT/original.json"}]}'
+verify_diagnostic smoke 'missing or invalid synthetic trace'
 probe=''
 verify_diagnostic smoke 'missing or malformed report'
 probe='PRIVATE_INPUT{'
