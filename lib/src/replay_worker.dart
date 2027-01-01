@@ -49,7 +49,13 @@ Future<String> confirmReplay(
   Duration timeout,
 ) async {
   final (code, output) = await _worker(trace, timeout);
-  return classifyReplay(code, output, expected.failureIdentity);
+  return classifyReplay(
+    code,
+    output,
+    expected.failureIdentity,
+    path: trace.path,
+    digest: expected.trace.digest,
+  );
 }
 
 FailureIdentity? _identity(Object? value) {
@@ -86,19 +92,31 @@ bool _isReplay(Map<String, Object?> row, int code) => switch (row) {
   _ => false,
 };
 
-Map<String, Object?>? _decodeReplay(int code, String output) {
+Map<String, Object?>? _decodeReplay(
+  int code,
+  String output,
+  String path,
+  String digest,
+) {
   if (code != 0 && code != 1) return null;
   try {
     final Object? row = jsonDecode(output);
-    return row is Map<String, Object?> && _isReplay(row, code) ? row : null;
+    if (row is! Map<String, Object?> || !_isReplay(row, code)) return null;
+    return row['path'] == path && row['traceDigest'] == digest ? row : null;
   } on FormatException {
     return null;
   }
 }
 
 /// A worker exit alone cannot distinguish a crash from a violation.
-String classifyReplay(int code, String output, FailureIdentity? expected) {
-  final row = _decodeReplay(code, output);
+String classifyReplay(
+  int code,
+  String output,
+  FailureIdentity? expected, {
+  required String path,
+  required String digest,
+}) {
+  final row = _decodeReplay(code, output, path, digest);
   if (expected == null || row == null) return 'inconclusive';
   if (code == 0 && row['status'] == 'passed') return 'did not reproduce';
   if (code != 1 || row['status'] != 'violation') return 'inconclusive';
