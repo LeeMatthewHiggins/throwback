@@ -510,6 +510,87 @@ void main() {
     },
   );
 
+  group('check text', () {
+    final folder = p.join('test', 'regressions');
+    final error = p.join(folder, 'late-error.json');
+    final success = p.join(folder, 'late-success.json');
+    final invalid = p.join(folder, 'invalid.json');
+
+    void write(String path, Trace value) {
+      final file = File(p.join(root.path, path));
+      file.parent.createSync(recursive: true);
+      file.writeAsStringSync(value.encode());
+    }
+
+    Future<String> check(String runner, int code) async {
+      final run = await Process.run(Platform.resolvedExecutable, [
+        runner,
+        'check',
+      ], workingDirectory: root.path);
+      expect(run.exitCode, code, reason: '${run.stderr}\n${run.stdout}');
+      expect(run.stdout, isNot(contains('private')));
+      return run.stdout as String;
+    }
+
+    test('lists both violations and keeps all-pass output short', () async {
+      write(error, Trace.decode(trace.readAsStringSync()));
+      final input = File('examples/stale-success.json').readAsStringSync();
+      write(success, Trace.decode(input.replaceAll('dar', 'private-query')));
+      final output = await check(buggy, 1);
+      expect(output, contains('2 regressions · 2 failed · 0 inconclusive'));
+      expect(output, contains('$error · violation · stale-error at step 4'));
+      expect(
+        output,
+        contains('$success · violation · stale-success at step 4'),
+      );
+      expect(
+        (await check(guarded, 0)).trim(),
+        'Throwback · passed · 2 regressions passed',
+      );
+    });
+
+    test(
+      'shows each incomplete case while a violation takes precedence',
+      () async {
+        final input = Trace.decode(trace.readAsStringSync());
+        write(
+          invalid,
+          input.withSteps([
+            {...input.steps.last, 'id': 'private-id'},
+          ]),
+        );
+        write(error, input);
+        write(
+          success,
+          input.withSteps([
+            ...input.steps.take(2),
+            ...input.steps.skip(2).toList().reversed,
+          ]),
+        );
+        final output = await check(buggy, 1);
+        expect(output, contains('3 regressions · 1 failed · 1 inconclusive'));
+        expect(
+          output,
+          contains('$invalid · inconclusive · replay stopped at step 1'),
+        );
+        expect(output, contains('$error · violation · stale-error at step 4'));
+        expect(output, isNot(contains(success)));
+        expect(
+          await check(guarded, 2),
+          contains('3 regressions · 0 failed · 1 inconclusive'),
+        );
+
+        final report = await cli(['check'], broken: true, code: 1);
+        expect(report['status'], 'violation');
+        expect(
+          report['message'],
+          '$error · search.latest-result · stale-error at step 4',
+        );
+        expect(report['results'], hasLength(3));
+      },
+    );
+  });
+
   test('save refuses unconsumed actions after an early failure', () async {
     final data = jsonDecode(trace.readAsStringSync()) as _Json;
     (data['steps'] as List<Object?>).add({'op': 'bogus'});

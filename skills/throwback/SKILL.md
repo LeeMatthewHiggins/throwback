@@ -134,7 +134,8 @@ fix. Keep ordinary CI checks enabled.
    For an intentional change, review the new JSON before regenerating
    its test and updating the map.
 4. Run `dart run throwback check --json` and the relevant Dart or Flutter
-   tests. Make sure CI runs `check` or
+   tests. Inspect every nonpassing row in `results`. The top-level
+   message can describe only the first failure. Make sure CI runs `check` or
    [loads the saved traces](https://github.com/LeeMatthewHiggins/throwback/blob/main/test/regression_test.dart).
    A JSON file by itself is not a Dart test.
 

@@ -155,7 +155,11 @@ malformed reports as incomplete.
   available. A successful preview or write exits 0 even for a violation.
   An incomplete replay exits 2 and writes nothing.
 - **Check** reports a case count and per-file `results` for a completed
-  run. A malformed file stops the command.
+  run. Text output gives a one-line summary when all regressions pass.
+  Otherwise it counts failures and inconclusive cases and lists each
+  affected file with its category or where replay stopped. A violation
+  takes precedence over an inconclusive case. A malformed file stops
+  the command.
 
 Replay, save and completed check rows include `traceDigest`, the lowercase
 SHA-256 of the UTF-8 trace JSON encoded by Dart after recursively sorting
