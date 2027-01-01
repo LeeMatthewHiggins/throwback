@@ -4,6 +4,8 @@ To verify a change in a Dart or Flutter project, start with the
 [Throwback skill](skills/throwback/SKILL.md). The [CLI reference](tool/TOOL.md)
 covers the JSON reports, exit codes and file writes. Run scenario commands
 from the package that owns the trusted `tool/throwback.dart` entry point.
+Inspect any alternate registration selected with `--runner`. Use `dart test`
+for controller tests and `flutter test` for widgets.
 This checkout already exposes the skill. For other projects, see
 [installing the skill](README.md#using-a-coding-agent).
 

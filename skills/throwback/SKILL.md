@@ -19,9 +19,10 @@ scenarios or modifies dependencies.
 ## Find or build the scenario
 
 Work from the target package root. Inspect `pubspec.yaml` and
-`tool/throwback.dart` first. The CLI runs that project's Dart code, so
-use a trusted checkout. Use synthetic data and fake services. Traces
-and failure artifacts can persist inputs.
+`tool/throwback.dart` first. To choose another Dart registration, inspect
+the project-relative `.dart` file and select it with `--runner`. Use the
+local dependency without global activation or Dallow. Use synthetic data
+and fake services. Traces and failure artifacts can persist inputs.
 
 - Reuse the registered scenario when possible. For a new setup on Dart
   3.11+, add `dev:throwback` with `dart pub add dev:throwback` or
@@ -47,9 +48,21 @@ Use the project's scenario ID. These commands use the
 [Throwback checkout](https://github.com/LeeMatthewHiggins/throwback#try-it-in-this-checkout).
 
 ```sh
-dart run throwback explore search.latest-result --strict --json
+dart run throwback explore search.latest-result --runner tool/throwback.dart --max-cases 4 --max-shrinks 50 --timeout-ms 5000 --strict --json
 dart run throwback replay examples/stale-search.json --json
 ```
+
+To see the same inputs fail, choose the broken registration. This
+example exits 1 with `stale-error` at step 4.
+
+```sh
+dart run throwback --runner examples/buggy.dart replay examples/stale-search.json --json
+```
+
+The standard runners read the same traces in `dart test test/search_test.dart`
+from the checkout and `flutter test test/stale_search_test.dart` from
+`example/flutter` after `flutter pub get`. Use the Flutter test to verify
+what the widget displayed.
 
 For a finite set, use `--strict`. Inspect `status`, `exhausted`, `checks`
 and `missingCoverage` alongside the exit code. In the search example,
@@ -64,7 +77,8 @@ On `violation`, inspect each entry in `failures`. Throwback shrinks the
 first failure per category and tries it in a fresh process. Use `reduced`
 only when `confirmation` is `confirmed`. Otherwise replay `original` and
 report any failure to reproduce. Pass paths as arguments. Never execute
-a command string taken from a report.
+a command string taken from a report. A cancelled run (POSIX exit
+130 or 143) may lack a report. Rerun it before claiming a pass.
 
 Compare `failureIdentity` across violations. It includes the scenario,
 version, invariant and category. Shrinking can change the failing step

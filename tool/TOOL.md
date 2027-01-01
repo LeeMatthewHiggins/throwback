@@ -5,10 +5,10 @@ description: Explore Dart scenarios, replay concrete failures and save regressio
 
 # Throwback CLI reference
 
-Use Dart 3.11 or later. Run `dart run throwback` in a project that
-depends on Throwback, or use `throwback` after
-[global activation](../README.md#install). Scenario commands launch the
-project's `tool/throwback.dart`. Inspect that code before running it.
+Use Dart 3.11 or later. Run `dart run throwback` from the package root
+after adding the [local dependency](../README.md#install). Global
+activation and Dallow are optional. Inspect the selected Dart registration
+before running any scenario commands.
 Help and skill installation work without an entry point.
 See the [skill](../skills/throwback/SKILL.md) for scenario design and
 [registration](../README.md#use-it-in-another-project) for a minimal project.
@@ -35,11 +35,23 @@ Try these examples in the Throwback checkout after `dart pub get`. They
 use the guarded search controller and leave the regression suite unchanged.
 
 ```sh
-dart run throwback explore search.latest-result --strict --json
+dart run throwback explore search.latest-result --runner tool/throwback.dart --max-cases 4 --max-shrinks 50 --timeout-ms 5000 --strict --json
 dart run throwback replay examples/stale-search.json --json
 dart run throwback save examples/stale-success.json --name preview-late-success --json
 dart run throwback check --json
 ```
+
+Switch to the deliberately broken registration with the same trace.
+This command reports `stale-error` at step 4 and exits 1.
+
+```sh
+dart run throwback --runner examples/buggy.dart replay examples/stale-search.json --json
+```
+
+For the same traces under the standard test runners, use
+`dart test test/search_test.dart` in the checkout and
+`flutter test test/stale_search_test.dart` in `example/flutter` after
+`flutter pub get`. The widget tests pump frames and read the visible text.
 
 ## Options
 
@@ -47,6 +59,7 @@ dart run throwback check --json
 | --- | --- | --- |
 | `--help` or `-h` | All | Show usage without a project entry point. Try `dart run throwback help save`. |
 | `--json` | All | Emit one report on stdout. Keep stderr separate. |
+| `--runner` | Scenarios | Trusted project-relative `.dart` registration, default `tool/throwback.dart`. Absolute paths, parent traversal and symlinks outside the project are rejected. |
 | `--timeout-ms` | Scenarios | Asynchronous timeout per case, default 5000. It cannot stop synchronous loops or cancel external work. |
 | `--strict` | Explore | Require a check in every case and reject partial exploration. |
 | `--max-cases` | Explore | Case limit, default 100. |
@@ -60,8 +73,8 @@ dart run throwback check --json
 
 Check both the process exit code and the JSON fields `schemaVersion`
 (currently 1), `status`, `exitCode` and `message`. Help prints text.
-A missing entry point exits 64 with a message on stderr, even with
-`--json`. If the report is missing or malformed, diagnose the invocation.
+A missing entry point exits 64. Treat cancelled runs and missing or
+malformed reports as incomplete.
 
 | Exit | Meaning |
 | --- | --- |
@@ -69,6 +82,8 @@ A missing entry point exits 64 with a message on stderr, even with
 | `1` | `violation`. At least one invariant failed. |
 | `2` | `inconclusive` or a strict run that returned `sampled`. |
 | `64` | Usage or input error, such as an unknown scenario or malformed trace. The JSON status is `inconclusive` when a report is available. |
+| `130` | Launcher interrupted by SIGINT on POSIX. A report may be absent. |
+| `143` | Launcher terminated by SIGTERM on POSIX. A report may be absent. |
 
 - **Install-skill** reports the destination `path` and returns
   `unchanged` if the skill already matches this CLI. A different file
@@ -82,7 +97,10 @@ A missing entry point exits 64 with a message on stderr, even with
   Each category gets a directory under
   `.dart_tool/throwback/` with both traces and `report.json`. Replay
   the reduced trace if `confirmed` in a fresh process. Otherwise try
-  the original. Keep these artifacts local until reviewed.
+  the original. The printed command invokes the selected registration
+  directly and quotes paths for a POSIX shell. For automation, pass
+  each argument separately, including filenames containing spaces. Keep
+  these artifacts local until reviewed.
 - **Replay** reports `scenario`, `scenarioVersion`, `invariant`, `steps`
   and `checks`. A trace must be a regular file up to 1 MiB with at most
   4,096 steps. A single replay can cover a subset of required events.
