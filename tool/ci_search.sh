@@ -14,40 +14,45 @@ code=0
 result=$(dart "$entry" explore search.latest-result --strict --max-cases "$limit" \
   --max-shrinks 100 --timeout-ms 2000 --json) || code=$?
 
-# Use an allowlist so diagnostics and observed application state stay local.
-report=$(jq -se --argjson exit "$code" --argjson limit "$limit" '
-  def count: type == "number" and isfinite and . >= 0 and . == floor;
-  def valid_pass:
-    .status == "passed" and .exhausted == true and
-    .invariant == "latest-success-remains-visible" and
-    .maxCases == $limit and .maxShrinks == 100 and .timeoutMs == 2000 and
-    all((.cases, .checks, .violations); count) and
-    .cases == $limit and .checks >= $limit and .violations == 0 and
-    .coverage == ["late-reply"] and .missingCoverage == [] and .failures == [];
-
-  select(length == 1) | .[0] | select(.scenario == "search.latest-result")
-  | select(.schemaVersion == 1 and .exitCode == $exit and .strict == true)
-  | select($exit != 0 or valid_pass)
-  | {schemaVersion, status, exitCode, scenario, invariant, cases, maxCases,
-     checks, maxShrinks, timeoutMs, exhausted, missingCoverage, violations,
-     failures: [.failures[] | {category, step, confirmation, command, original, failureIdentity}
-       + if .confirmation == "confirmed" then {reduced} else {} end]}
-' <<<"$result")
+# Raw stdout never goes into a log or artifact, even for malformed JSON.
+sources=$(jq -Rs --arg mode "$1" --argjson exit "$code" --argjson limit "$limit" \
+  -f tool/search_report.jq <<<"$result")
+# Preserve private source paths only for local lookup. Use stable indices
+# in all staged files and logs, including when a header is malformed.
+report=$(jq '
+  .failures |= (to_entries | map(
+    ".dart_tool/throwback/failure-\(.key)" as $dir
+    | .value | .original = "\($dir)/original.json"
+    | if .reduced then .reduced = "\($dir)/reduced.json" else . end
+  ))
+' <<<"$sources")
 echo "$report"
-if [[ $code == 0 ]]; then
+if jq -e '.valid and .exitCode == 0' <<<"$report" >/dev/null; then
   exit 0
 fi
 
 evidence=$(mktemp -d "${RUNNER_TEMP:-.dart_tool}/throwback-evidence-XXXXXX")
 echo "$report" > "$evidence/result.json"
-while IFS= read -r path; do
-  [[ "$path" =~ ^\.dart_tool/throwback/failure-[[:alnum:]]+/(original|reduced)\.json$ ]] || exit 64
-  target="$evidence/${path#.dart_tool/throwback/}"
-  mkdir -p "$(dirname "$target")"
-  cp "$path" "$target"
-done < <(jq -r '.failures[] | .original, (.reduced // empty)' <<<"$report")
 if [[ -n ${GITHUB_OUTPUT:-} ]]; then
   echo "evidence=$evidence" >> "$GITHUB_OUTPUT"
 fi
 echo "Synthetic replay evidence in $evidence"
+
+# Only validated paths for these synthetic searches can reach the artifact.
+while read -r index path; do
+  [[ "$path" =~ ^\.dart_tool/throwback/failure-[[:alnum:]]+/(original|reduced)\.json$ ]] || exit 64
+  target="$evidence/failure-$index/${path##*/}"
+  mkdir -p "$(dirname "$target")"
+  if [[ ! -f "$path" || -L "$path" || -L "${path%/*}" ]] ||
+      ! jq -se -f tool/synthetic_trace.jq "$path" > "$target" 2>/dev/null; then
+    jq '.valid = false | .reason = "missing or invalid synthetic trace"' \
+      <<<"$report" > "$evidence/result.json"
+    exit 64
+  fi
+done < <(jq -r '
+  .failures | to_entries[] | .key as $index | .value
+  | (.original, (.reduced // empty)) | "\($index) \(.)"
+' <<<"$sources")
+# A malformed control must never mimic an expected exit of 1 or 2.
+jq -e '.valid' <<<"$report" >/dev/null || exit 64
 exit "$code"

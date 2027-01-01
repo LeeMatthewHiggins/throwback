@@ -44,36 +44,41 @@ jobs:
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         timeout-minutes: 3
         run: bash tool/ci_search.sh nightly
-      - name: Keep only synthetic search evidence
-        if: failure() && (steps.smoke.outputs.evidence != '' || steps.nightly.outputs.evidence != '')
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: search-${{ matrix.os }}-${{ github.run_attempt }}
-          path: ${{ steps.smoke.outputs.evidence || steps.nightly.outputs.evidence }}
-          retention-days: 7
-          if-no-files-found: error
-      - name: Check the broken and incomplete controls
+      - name: Check both broken controls and replay the reductions
+        id: broken
         timeout-minutes: 2
         shell: bash
         run: |
-          broken=0
-          incomplete=0
-          bash tool/ci_search.sh broken || broken=$?
-          bash tool/ci_search.sh incomplete || incomplete=$?
-          test "$broken" = 1
-          test "$incomplete" = 2
-          jq -se '
-            any(.[]; .status == "violation" and .violations == 2 and
-              ([.failures[].category] | sort) == ["stale-error", "stale-success"] and
-              all(.failures[]; .confirmation == "confirmed")) and
-            any(.[]; .status == "inconclusive" and .missingCoverage == ["late-reply"])
-          ' "$RUNNER_TEMP"/throwback-evidence-*/result.json
+          code=0
+          bash tool/ci_search.sh broken || code=$?
+          test "$code" = 1
           cases=("$RUNNER_TEMP"/throwback-evidence-*/failure-*)
           test "${#cases[@]}" = 2
           for folder in "${cases[@]}"; do
             test -s "$folder/original.json"
             dart tool/throwback.dart replay "$folder/reduced.json"
           done
+      - name: Check the incomplete search control
+        id: incomplete
+        timeout-minutes: 2
+        shell: bash
+        run: |
+          code=0
+          bash tool/ci_search.sh incomplete || code=$?
+          test "$code" = 2
+      - name: Keep only synthetic evidence from the failing search
+        if: >-
+          failure() && (steps.smoke.outputs.evidence != '' || steps.nightly.outputs.evidence != '' ||
+          (steps.broken.outcome == 'failure' && steps.broken.outputs.evidence != '') ||
+          (steps.incomplete.outcome == 'failure' && steps.incomplete.outputs.evidence != ''))
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: search-${{ matrix.os }}-${{ github.run_attempt }}
+          path: >-
+            ${{ steps.smoke.outputs.evidence || steps.nightly.outputs.evidence ||
+            steps.incomplete.outputs.evidence || steps.broken.outputs.evidence }}
+          retention-days: 7
+          if-no-files-found: error
       - run: dart run throwback check
       - name: Check Dallow warnings and README badge
         if: matrix.os == 'ubuntu-latest'
