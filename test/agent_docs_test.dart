@@ -51,9 +51,26 @@ void main() {
         if (!option.hide) expect(reference, contains('`--${option.name}`'));
       }
     }
-    for (final code in [0, 1, 2, 64]) {
+    for (final code in [0, 1, 2, 64, 130, 143]) {
       expect(reference, contains('| `$code` |'));
     }
+  });
+
+  test('the documented runner switch reproduces the same trace', () async {
+    const example =
+        'dart run throwback --runner examples/buggy.dart '
+        'replay examples/stale-search.json --json';
+    expect(skillExamples, contains(example));
+    expect(reference, contains(example));
+    final result = await Process.run(
+      Platform.resolvedExecutable,
+      example.split(' ').skip(1).toList(),
+    );
+    expect(result.exitCode, 1, reason: result.stderr as String);
+    final report = jsonDecode(result.stdout as String) as Map<String, Object?>;
+    expect(report['status'], 'violation');
+    expect(report['category'], 'stale-error');
+    expect(report['step'], 4);
   });
 
   for (final command in commands) {
@@ -90,6 +107,9 @@ void main() {
         };
         expect(report['status'], expected);
         if (name == 'explore') {
+          expect(report['maxCases'], 4);
+          expect(report['maxShrinks'], 50);
+          expect(report['timeoutMs'], 5000);
           expect(report['strict'], isTrue);
           expect(report['exhausted'], isTrue);
           expect(report['checks'], greaterThan(0));

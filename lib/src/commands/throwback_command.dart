@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:args/args.dart';
 import 'package:args/command_runner.dart';
+import 'package:path/path.dart' as p;
 
 import '../../throwback.dart';
 
@@ -51,6 +52,13 @@ abstract base class ThrowbackCommand extends Command<Report> {
     final args = argResults!.rest;
     if (args.length != (takesArguments ? 1 : 0)) {
       usageException('Expected $invocation.');
+    }
+    if (globalResults!.wasParsed('runner') &&
+        !p.equals(
+          globalResults!.option('runner')!,
+          Platform.script.toFilePath(),
+        )) {
+      usageException('Choose a runner with dart run throwback.');
     }
     // Parse the timeout before reading files or running user scenarios.
     timeout = Duration(milliseconds: readInt(globalResults!, 'timeout-ms'));

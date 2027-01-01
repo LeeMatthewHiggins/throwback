@@ -5,6 +5,25 @@ import 'package:path/path.dart' as p;
 
 import 'trace.dart';
 
+/// Resolve the operator's choice before launching a Dart process. An absolute
+/// script argument also prevents a leading dash from selecting a VM flag.
+String projectEntry(String path) {
+  const error = FormatException(
+    'Choose a trusted project-relative .dart runner from the package root '
+    '(default tool/throwback.dart).',
+  );
+  final file = File(path);
+  if (!p.isRelative(path) ||
+      p.split(path).contains('..') ||
+      p.extension(path) != '.dart' ||
+      !file.existsSync()) {
+    throw error;
+  }
+  final root = Directory.current.resolveSymbolicLinksSync();
+  if (!p.isWithin(root, file.resolveSymbolicLinksSync())) throw error;
+  return file.absolute.path;
+}
+
 /// Only a CLI argument or a discovered test file may select an input file.
 Trace loadTrace(String path) {
   final file = File(path);

@@ -15,6 +15,12 @@ final class ThrowbackCommandRunner extends CommandRunner<Report> {
   ThrowbackCommandRunner(Map<String, Scenario> scenarios)
     : super('dart run throwback', 'Repeatable failures for Dart and Flutter.') {
     argParser
+      ..addOption(
+        'runner',
+        defaultsTo: 'tool/throwback.dart',
+        help:
+            'Trusted Dart scenario registration relative to the project root.',
+      )
       ..addFlag('json', negatable: false, help: 'Print a single JSON report.')
       ..addOption(
         'timeout-ms',
@@ -34,23 +40,26 @@ final class ThrowbackCommandRunner extends CommandRunner<Report> {
 
   @override
   String get usageFooter =>
-      'Scenario commands run the current project’s trusted tool/throwback.dart.';
+      'Only scenario commands launch the selected Dart registration.';
 
   /// Help and installation never execute code from the current project.
-  bool needsProject(List<String> arguments) {
+  String? projectRunner(List<String> arguments) {
     // The parser can consume --help as a missing option's value.
     final options = arguments.takeWhile((arg) => arg != '--');
-    if (options.contains('--help') || options.contains('-h')) return false;
+    if (options.contains('--help') || options.contains('-h')) return null;
     try {
       final args = parse(arguments);
       final command = args.command;
-      return command != null &&
-          commands[command.name] is ThrowbackCommand &&
-          !args.flag('help') &&
-          !command.flag('help');
+      if (command == null ||
+          commands[command.name] is! ThrowbackCommand ||
+          args.flag('help') ||
+          command.flag('help')) {
+        return null;
+      }
+      return args.option('runner');
     } on UsageException {
       // Let the CLI render the error using its normal text or JSON policy.
-      return false;
+      return null;
     }
   }
 

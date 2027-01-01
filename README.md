@@ -12,32 +12,28 @@ You write a **scenario** that supplies possible inputs or event orders and check
 
 ## Install
 
-With Dart 3.11 or later, activate the CLI from pub.dev.
-
-```sh
-dart pub global activate throwback
-```
-
-Run `throwback --help` if Dart’s pub executables are on your `PATH`.
-Otherwise use `dart pub global run throwback --help`.
-
-To write and run scenarios, add Throwback to the project you want to test.
-Global activation leaves your project dependencies unchanged.
+With Dart 3.11 or later, add Throwback to the package you want to test.
+Use `flutter pub add dev:throwback` for a Flutter package.
 
 ```sh
 dart pub add dev:throwback
+dart run throwback --help
 ```
+
+All scenario commands run from the project root without global activation
+or Dallow. For a standalone launcher, optionally run
+`dart pub global activate throwback` and use `throwback --help` or
+`dart pub global run throwback --help`.
 
 [Register your first scenario](#use-it-in-another-project) or try the [standalone Dart example](example/throwback.dart). For the search and Flutter demos, use the [repository checkout](https://github.com/LeeMatthewHiggins/throwback).
 
 ## Using a coding agent
 
-Paste this in your project root to activate the CLI from pub.dev and
-install the [Throwback skill](skills/throwback/SKILL.md) for Codex.
-It works without changing your `PATH`.
+From a package that depends on Throwback, install the
+[Throwback skill](skills/throwback/SKILL.md) for Codex.
 
 ```sh
-dart pub global activate throwback && dart pub global run throwback install-skill
+dart run throwback install-skill
 ```
 
 This writes `.agents/skills/throwback/SKILL.md` in the current directory.
@@ -112,18 +108,35 @@ The CLI uses the guarded controller by default.
 
 ### Reproduce a race
 
+Choose a trusted Dart registration with `--runner` and set the limits
+for cases, reduction attempts and time per case. The default registration
+is `tool/throwback.dart`.
+
 ```sh
-dart run examples/buggy.dart explore search.latest-result
+dart run throwback --runner examples/buggy.dart explore search.latest-result --max-cases 4 --max-shrinks 50 --timeout-ms 5000
 ```
 
-This deliberately broken runner exits **1**. It finds both failures, reduces each one and starts a fresh Dart process to check that the same failure still occurs. Copy a replay command from the output, or compare the two controllers using a checked-in trace.
+This deliberately broken runner exits **1**. It finds both failures, reduces each one and starts a fresh Dart process to check that the same failure still occurs. Each failure lists the rule, step and recommended trace path. The printed replay command runs the selected registration directly from the project root. To compare the two controllers with a checked-in trace, run the following commands.
 
 ```sh
-dart run examples/buggy.dart replay examples/stale-search.json
+dart run throwback --runner examples/buggy.dart replay examples/stale-search.json
 dart run throwback replay examples/stale-search.json
 ```
 
 The first command reports `stale-error` at step 4 and exits 1. The second passes with the same trace. Try [the stale success](examples/stale-success.json) for the other failure, or [replay both in Flutter](example/flutter/README.md).
+
+### Choose a test runner
+
+The CLI launches a Dart registration. To check rendered text, use
+Flutter’s widget test runner. Both suites below read the same
+`examples/stale-search.json` and `examples/stale-success.json` inputs.
+They expect violations for the broken implementation and a pass for
+the guarded one.
+
+```sh
+dart test test/search_test.dart
+(cd example/flutter && flutter pub get && flutter test --no-pub test/stale_search_test.dart)
+```
 
 ### Keep a regression
 
@@ -206,6 +219,8 @@ Run `dart run throwback --help` to list commands. Use `dart run throwback explor
 | `save <file> --name <case>` | Replay and preview a regression. Add `--apply` to write it. |
 | `check` | Replay JSON files directly under `test/regressions/` in filename order. An empty set is inconclusive. A malformed file stops the command. |
 
+Use `--runner` with a trusted, project-relative `.dart` file for a different registration. Quote paths containing spaces, for example `dart run throwback --runner 'tool/other search.dart' replay 'cases/late reply.json'`. Pass a literal filename starting with a dash after `--`. Replay uses the trace’s concrete steps. Trace data cannot select scripts or commands.
+
 Use `--json` for a machine-readable report. The defaults are `--max-cases 100`, `--max-shrinks 100` and `--timeout-ms 5000` per replay. The first two flags apply to exploration. Reductions have a ten-second budget per category.
 
 | Exit | Meaning |
@@ -213,7 +228,8 @@ Use `--json` for a machine-readable report. The defaults are `--max-cases 100`, 
 | 0 | All listed cases passed, a non-strict sample passed, or the requested save, preview or skill installation succeeded. |
 | 1 | A scenario violated its invariant. |
 | 2 | Execution was inconclusive, or a strict run stopped at a sample. |
-| 64 | Invalid invocation, unreadable trace format or unknown scenario. |
+| 64 | Invalid invocation, missing registration, unreadable trace format or unknown scenario. |
+| 130 / 143 | The launcher received SIGINT / SIGTERM on POSIX. The run is incomplete and may have no report. |
 
 ### Require a complete run in CI
 
@@ -231,7 +247,7 @@ Seeded generation is always a sample, even after the last requested draw. Use st
 - Each call must start with fresh state. Consume `run.steps` in order. Call `run.invalid` for impossible histories and `run.violate` for genuine failures. Unexpected exceptions are inconclusive.
 - The reducer tries deleting blocks of steps and then calls your optional `simplify` function for shorter inputs. It keeps a candidate only if its `failureIdentity` matches the original scenario, version, invariant and failure category. Step numbers, payloads and source locations can change. It may find a smaller case without finding the absolute minimum.
 - The CLI saves `original.json`, `reduced.json` and `report.json` under `.dart_tool/throwback/`. A confirmed reduction reproduces in a fresh process. For other outcomes, the replay command points to the original.
-- Use only trusted project code and synthetic inputs. Traces are data, with a 1 MiB limit, up to 4,096 steps and [nesting up to depth 16](doc/trace.md). The CLI runs your project’s `tool/throwback.dart`. Async timeouts cannot cancel external work or stop a synchronous loop.
+- Use only trusted project code and synthetic inputs. Traces are data, with a 1 MiB limit, up to 4,096 steps and [nesting up to depth 16](doc/trace.md). Async timeouts cannot cancel external work or stop a synchronous loop.
 
 The [search scenario](examples/stale_search.dart) sets `recordSyntheticState: true` so you can compare the original and reduced views in `report.json`. The report also records the first failing step for each trace, SDK versions, Git revision when available and exploration limits. Expected and actual values are redacted by default and always omitted from CLI stdout. Trace inputs remain intact, so review them before sharing.
 

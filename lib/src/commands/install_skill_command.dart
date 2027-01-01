@@ -35,8 +35,10 @@ final class InstallSkillCommand extends Command<Report> {
 
   @override
   Future<Report> run() async {
-    if (globalResults!.wasParsed('timeout-ms')) {
-      usageException('--timeout-ms only applies to scenario commands.');
+    for (final option in ['timeout-ms', 'runner']) {
+      if (globalResults!.wasParsed(option)) {
+        usageException('--$option only applies to scenario commands.');
+      }
     }
     // A globally activated script runs from a snapshot outside its package.
     final library = await Isolate.resolvePackageUri(

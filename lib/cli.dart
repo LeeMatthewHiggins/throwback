@@ -6,8 +6,10 @@ import 'dart:io';
 
 import 'package:args/command_runner.dart';
 
+import 'src/child.dart';
 import 'src/command_runner.dart';
 import 'src/commands/throwback_command.dart';
+import 'src/files.dart';
 import 'throwback.dart';
 
 export 'src/files.dart' show loadTrace, regressionFiles;
@@ -15,26 +17,23 @@ export 'src/files.dart' show loadTrace, regressionFiles;
 /// Generated from the same commands and options used during execution.
 final String throwbackUsage = ThrowbackCommandRunner(const {}).usage;
 
+/// Launch the selected project registration for scenario commands only.
+Future<int> runProject(List<String> arguments) => _run(arguments, null);
+
 /// Run the CLI for the given trusted scenario registrations. Returns an exit
 /// code so the caller can finish its own cleanup before exiting.
 Future<int> runThrowback(
   List<String> arguments,
   Iterable<Scenario> scenarios,
-) async {
+) => _run(arguments, scenarios);
+
+Future<int> _run(List<String> arguments, Iterable<Scenario>? scenarios) async {
   // Usage errors can occur before a command has been parsed.
   final machine = arguments.takeWhile((arg) => arg != '--').contains('--json');
   try {
-    final registry = <String, Scenario>{};
-    for (final scenario in scenarios) {
-      if (registry.containsKey(scenario.id)) {
-        throw const FormatException('Duplicate scenario ID');
-      }
-      registry[scenario.id] = scenario;
-    }
-    final runner = ThrowbackCommandRunner(registry);
-    final report = await runner.run(arguments);
-    if (report == null) return 0; // The runner printed help.
-    return _emit(report, machine);
+    return await _execute(arguments, scenarios, machine);
+  } on Interrupted catch (signal) {
+    return signal.exitCode;
   } on UsageException catch (error) {
     // The parser may quote untrusted command-line input.
     return _emit(
@@ -68,11 +67,35 @@ Future<int> runThrowback(
     );
   } on ProcessException {
     return _emit(
-      {'status': 'inconclusive', 'message': 'Cannot start a replay worker'},
+      {'status': 'inconclusive', 'message': 'Cannot start the Dart runner'},
       machine,
       code: 2,
     );
   }
+}
+
+Future<int> _execute(
+  List<String> arguments,
+  Iterable<Scenario>? scenarios,
+  bool machine,
+) async {
+  final registry = <String, Scenario>{};
+  for (final scenario in scenarios ?? const <Scenario>[]) {
+    if (registry.containsKey(scenario.id)) {
+      throw const FormatException('Duplicate scenario ID');
+    }
+    registry[scenario.id] = scenario;
+  }
+  final runner = ThrowbackCommandRunner(registry);
+  if (scenarios == null) {
+    final path = runner.projectRunner(arguments);
+    if (path != null) {
+      return await runDartChild([projectEntry(path), ...arguments]);
+    }
+  }
+  final report = await runner.run(arguments);
+  if (report == null) return 0; // The runner printed help.
+  return _emit(report, machine);
 }
 
 int _emit(Report report, bool machine, {int? code}) {
@@ -98,9 +121,17 @@ void _writeText(Report report, int exit) {
   output("Throwback · ${report['status']} · ${report['message']}");
   if (report['failures'] case final List<Report> failures) {
     for (final row in failures) {
+      final where = row['step'] == null
+          ? 'before step 1'
+          : "step ${row['step']}";
       output(
-        "  ${row['category']} · step ${row['step']} · ${row['confirmation']}",
+        "  ${row['category']} · $where · ${row['confirmation']} · "
+        "${row['invariant']} failed",
       );
+      final trace = row['confirmation'] == 'confirmed'
+          ? row['reduced']
+          : row['original'];
+      output('  Trace: $trace');
       output("  ${row['command']}");
     }
   }
