@@ -163,8 +163,17 @@ void _writeText(Report report, int exit) {
       }
     }
   }
-  if (report['command'] != null) output(report['command']);
-  if (report['path'] != null) output(report['path']);
-  if (report['testPath'] != null) output(report['testPath']);
+  if (report['command'] case final String command) {
+    output(command);
+  } else {
+    _writeFiles(report, output);
+  }
+}
+
+void _writeFiles(Report report, void Function(Object?) output) {
+  if (report['path'] case final String path) {
+    output(report.containsKey('traceDigest') ? '  Trace: $path' : path);
+  }
+  if (report['testPath'] case final String test) output('  Test: $test');
   if (report['testSource'] != null) output(report['testSource']);
 }

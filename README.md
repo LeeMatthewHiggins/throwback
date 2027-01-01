@@ -157,7 +157,9 @@ dart run throwback check
 dart test
 ```
 
-The first command replays the input and previews the destination. Review the input for sensitive values before applying. Throwback writes `test/regressions/late-success.json` once and refuses to overwrite an existing case. The [regression test](test/regression_test.dart) picks it up automatically. Remove that JSON file to drop the case.
+The first command replays the input and previews the destination. Check the separate `Replay` line. The guarded version reports `passed`. The broken version reports `violation · stale-success at step 4`. You can save either outcome, so a successful write alone cannot confirm a fix. An incomplete replay writes nothing.
+
+Review the input for sensitive values before applying. Throwback writes `test/regressions/late-success.json` once and refuses to overwrite an existing case. The [regression test](test/regression_test.dart) picks it up automatically. Remove that JSON file to drop the case.
 
 ## Use it in another project
 

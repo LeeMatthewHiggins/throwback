@@ -150,8 +150,10 @@ malformed reports as incomplete.
 - **Save** reports `path`, `steps`, `traceDigest` and `replayStatus`. With `--dart-test`
   it also returns `testPath` and, on preview, `testSource`. The test replays
   one trace with the same project runner and timeout. Review inputs in the
-  source file and omit `--apply` to cancel. A preview or write can succeed
-  even when the replay found a violation.
+  source file and omit `--apply` to cancel. Text output gives the replay
+  verdict on a separate line with the failure category and step when
+  available. A successful preview or write exits 0 even for a violation.
+  An incomplete replay exits 2 and writes nothing.
 - **Check** reports a case count and per-file `results` for a completed
   run. A malformed file stops the command.
 

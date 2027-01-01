@@ -56,10 +56,11 @@ final class SaveCommand extends ThrowbackCommand {
         'message': 'Cannot save an incomplete replay: ${result.message}',
       };
     }
-    return _save(name, trace, result.status);
+    return _save(name, result);
   }
 
-  Report _save(String name, Trace trace, Status status) {
+  Report _save(String name, ReplayResult result) {
+    final trace = result.trace;
     final apply = optionsFor('apply').flag('apply');
     final saved = saveRegression(
       name,
@@ -70,15 +71,32 @@ final class SaveCommand extends ThrowbackCommand {
     );
     return {
       'status': apply ? 'saved' : 'preview',
-      'replayStatus': status.name,
+      'replayStatus': result.status.name,
       'path': saved.path,
       'traceDigest': trace.digest,
       'steps': trace.steps.length,
       if (saved.testPath != null) 'testPath': saved.testPath,
       if (!apply && saved.testSource != null) 'testSource': saved.testSource,
-      'message':
-          '${trace.scenario} · ${trace.steps.length} steps · '
-          '${apply ? "saved" : "review the source first, then repeat with --apply"}',
+      'message': _message(result, apply: apply),
     };
+  }
+
+  String _message(ReplayResult result, {required bool apply}) {
+    final trace = result.trace;
+    final steps = trace.steps.length;
+    const review = 'review the source first, then repeat with --apply';
+    if (globalResults!.flag('json')) {
+      return '${trace.scenario} · $steps steps · ${apply ? "saved" : review}';
+    }
+    final verdict = [
+      result.status.name,
+      if (result.category case final category?) category,
+    ].join(' · ');
+    final where = result.step == null ? '' : ' at step ${result.step}';
+    return [
+      "${trace.scenario} · ${countLabel(steps, 'step')}",
+      '  Replay: $verdict$where',
+      if (!apply) '  Review the trace, then repeat with --apply to save.',
+    ].join('\n');
   }
 }

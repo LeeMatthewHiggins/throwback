@@ -441,6 +441,75 @@ void main() {
     timeout: const Timeout(Duration(minutes: 1)),
   );
 
+  for (final broken in [false, true]) {
+    final verdict = broken ? 'violation' : 'passed';
+    test('save shows $verdict separately from preview and write', () async {
+      final input = File('examples/stale-success.json').readAsStringSync();
+      trace.writeAsStringSync(input.replaceAll('dar', 'private-query'));
+      final runner = broken ? buggy : guarded;
+      final path = p.join('test', 'regressions', 'trial.json');
+      for (final apply in [false, true]) {
+        final args = ['save', trace.path, if (apply) '--apply', '--name'];
+        final status = apply ? 'saved' : 'preview';
+        final text = await Process.run(Platform.resolvedExecutable, [
+          runner,
+          ...args,
+          'trial',
+        ], workingDirectory: root.path);
+        expect(text.exitCode, 0, reason: text.stderr as String);
+        expect(text.stdout, contains('Throwback · $status'));
+        expect(text.stdout, contains('Replay: $verdict'));
+        if (broken) expect(text.stdout, contains('stale-success at step 4'));
+        expect(text.stdout, contains('Trace: $path'));
+        expect(text.stdout, isNot(contains('private-query')));
+        expect(File(p.join(root.path, path)).existsSync(), apply);
+
+        final json = await cli([...args, 'machine'], broken: broken);
+        expect(json['status'], status);
+        expect(json['replayStatus'], verdict);
+        expect(json['steps'], 4);
+        expect(json['message'], isNot(contains('Replay:')));
+        expect(jsonEncode(json), isNot(contains('private-query')));
+      }
+
+      final replay = await Process.run(Platform.resolvedExecutable, [
+        runner,
+        'replay',
+        trace.path,
+      ], workingDirectory: root.path);
+      expect(replay.exitCode, broken ? 1 : 0);
+      final output = replay.stdout as String;
+      expect(trace.path.allMatches(output), hasLength(1));
+      expect(output, contains(broken ? ' replay ' : 'Trace: ${trace.path}'));
+    });
+  }
+
+  test(
+    'a one-step violation shows its category without private state',
+    () async {
+      trace.writeAsStringSync(
+        Trace(
+          scenario: 'counter',
+          invariant: 'never-negative',
+          steps: [
+            {'op': 'decrement'},
+          ],
+        ).encode(),
+      );
+      final run = await Process.run(Platform.resolvedExecutable, [
+        File('test/fixtures/crashing_worker.dart').absolute.path,
+        'save',
+        trace.path,
+        '--name',
+        'counter',
+      ], workingDirectory: root.path);
+      expect(run.exitCode, 0, reason: run.stderr as String);
+      expect(run.stdout, contains('1 step\n'));
+      expect(run.stdout, contains('Replay: violation · underflow at step 1'));
+      expect(run.stdout, isNot(contains('private')));
+    },
+  );
+
   test('save refuses unconsumed actions after an early failure', () async {
     final data = jsonDecode(trace.readAsStringSync()) as _Json;
     (data['steps'] as List<Object?>).add({'op': 'bogus'});

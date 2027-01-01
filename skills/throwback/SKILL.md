@@ -121,8 +121,9 @@ fix. Keep ordinary CI checks enabled.
    traces before drawing a conclusion.
 3. For a lasting regression, review the trace for sensitive data. Preview
    `dart run throwback save examples/stale-search.json --name late-reply --json`
-   with your trace and a fresh name. Check `replayStatus` is `passed` for
-   the fix and inspect the destination. In a Dart package with `package:test`
+   with your trace and a fresh name. To verify a fix, look for `passed`
+   in `replayStatus` or on the `Replay` line in text output. Inspect
+   the destination. In a Dart package with `package:test`
    and no existing trace loader, include `--dart-test` to preview a test
    alongside the fixture. Review `testPath` and `testSource`. Repeat the
    chosen command with `--apply` to write the files. A successful save
