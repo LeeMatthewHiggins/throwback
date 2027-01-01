@@ -96,14 +96,19 @@ dart run throwback check
 
 The example starts two searches, first `dar` and then `dart`. The second search succeeds. What if the older request finishes last? A broken controller overwrites the new result with stale data or an error. The guarded version ignores both late replies.
 
-| First to finish | A’s outcome | Broken final view | Guarded final view |
-| --- | --- | --- | --- |
-| A | Success | dart | dart |
-| A | Error | dart | dart |
-| B | Success | dar | dart |
-| B | Error | error | dart |
+Each arrow shows the view after the first response and then the second.
+The [widget tests](example/flutter/README.md) check the same views.
 
-The example checks both implementations. The default CLI entry point uses the guarded version, so all four cases should pass.
+| Completion order | A’s outcome | Broken controller | Guarded controller |
+| --- | --- | --- | --- |
+| A then B | Success | dar → dart | loading → dart |
+| A then B | Error | error → dart | loading → dart |
+| B then A | Success | dart → dar | dart → dart |
+| B then A | Error | dart → error | dart → dart |
+
+The example controls both futures and replays the saved [late success](examples/stale-success.json) and [late error](examples/stale-search.json).
+It exits with code 0 when it reproduces both expected bugs and all four guarded cases pass.
+The CLI uses the guarded controller by default.
 
 ### Reproduce a race
 
