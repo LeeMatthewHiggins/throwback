@@ -16,10 +16,10 @@ Use `--global` only for a user-wide install. Review existing edits before
 replacing a skill with `--force`. Installing the skill never registers
 scenarios or modifies dependencies.
 
-These examples use the checkout. For [0.0.3](https://github.com/LeeMatthewHiggins/throwback/blob/v0.0.3/README.md),
-use the linked release guide. The `watch` command, `save --dart-test`
-and `--runner` require a newer version. Check the local CLI’s `--help`
-and `save --help` first. Put `--runner` before the command.
+Throwback 0.1.0 adds `watch`, `save --dart-test` and `--runner`.
+Check the installed CLI’s `--help` and `save --help` for available options.
+Put `--runner` before the command. For older projects, see the
+[0.0.3 guide](https://github.com/LeeMatthewHiggins/throwback/blob/v0.0.3/README.md).
 
 ## Find or build the scenario
 

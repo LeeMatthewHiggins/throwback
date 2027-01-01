@@ -4,101 +4,157 @@
 [![pub points](https://img.shields.io/pub/points/throwback.svg)](https://pub.dev/packages/throwback/score)
 [![Dallow score](doc/dallow.svg)](https://pub.dev/packages/dallow)
 
-Throwback is a Dart testing library and CLI for turning a failure into a small, repeatable regression test. It is most useful when **the order of events matters**. For example, an old search response might replace a newer result only when the requests finish out of order.
+**Find the sequence that breaks your Dart or Flutter code. Replay it after the fix.**
 
-You write a **scenario** that supplies possible inputs or event orders and checks a rule that should always hold. Throwback runs those cases. When a rule fails, the CLI tries to simplify the first failing case in each category and saves its steps as a JSON **trace**. Replay that file against the fix with the same scenario. A Flutter widget test can use it too.
+A user types `dar`, then `dart`. The results for `dart` arrive first.
+When the older request finishes, does the screen jump back to `dar`?
+What if that request returns an error?
 
-**Early preview.** Throwback needs an explicit test harness. It cannot record a live app, infer a property from your code or force the Dart VM to repeat arbitrary scheduling decisions. For a known input and a single expected result, a plain unit test is usually simpler.
+With Throwback, you describe the actions your test controls and the rule
+that should hold. The CLI tries the sequences you supply. For the first
+failure in each category, it looks for a shorter way to reproduce the bug
+and saves the steps as JSON. A Dart test and a Flutter widget test can
+replay the same file.
+
+[Install](#install) · [First scenario](#use-it-in-another-project) · [Flutter demo](#try-it-in-this-checkout) · [CLI reference](#cli-reference) · [Upgrade from 0.0.3](doc/trace.md#upgrade-an-older-trace)
 
 ## Install
 
-With Dart 3.11 or later, add Throwback to the package you want to test.
-Use `flutter pub add dev:throwback` for a Flutter package.
+Use Dart 3.11 or later. Run these commands in the package you want to test.
 
 ```sh
 dart pub add dev:throwback
 dart run throwback --help
 ```
 
-**Check your version.** If pub installs [0.0.3](https://github.com/LeeMatthewHiggins/throwback/blob/v0.0.3/README.md),
-follow that version’s instructions. The examples below use the checkout.
-`watch`, `save --dart-test` and `--runner` require code newer than 0.0.3.
-Check `dart run throwback --help` and `dart run throwback save --help`
-before using them.
+For Flutter, use `flutter pub add dev:throwback`. For a standalone launcher,
+run `dart pub global activate throwback` and then `throwback --help`.
+Keep the package dependency in projects that import the library.
 
-All scenario commands run from the project root without global activation
-or Dallow. For a standalone launcher, optionally run
-`dart pub global activate throwback` and use `throwback --help` or
-`dart pub global run throwback --help`.
+**Upgrading to 0.1.0?** Exact replay now reports `inconclusive` if a
+failure leaves steps unread. [Keep the original and replay the failing prefix](doc/trace.md#upgrade-an-older-trace).
+If your package still uses 0.0.3, follow the [0.0.3 guide](https://github.com/LeeMatthewHiggins/throwback/blob/v0.0.3/README.md).
 
-[Register your first scenario](#use-it-in-another-project) or try the [standalone Dart example](example/throwback.dart). For the search and Flutter demos, use the [repository checkout](https://github.com/LeeMatthewHiggins/throwback).
+## Use it in another project
 
-## Using a coding agent
+### 1. Describe a rule
 
-From a package that depends on Throwback, install the
-[Throwback skill](skills/throwback/SKILL.md) for Codex.
+Create `tool/throwback.dart` in your package. This intentionally broken
+counter should never go below zero. Its **scenario** starts with a reset
+and a decrement. The call to `run.check` tests the rule after each action.
 
-```sh
-dart run throwback install-skill
+```dart
+import 'dart:io';
+
+import 'package:throwback/cli.dart';
+import 'package:throwback/throwback.dart';
+
+final counter = Scenario(
+  id: 'counter',
+  invariant: 'never-negative',
+  requireCheck: true,
+  cases: () sync* {
+    yield [{'op': 'reset'}, {'op': 'decrement'}];
+  },
+  run: (run) {
+    var value = 0;
+    for (final step in run.steps) {
+      switch (step['op']) {
+        case 'reset':
+          value = 0;
+        case 'decrement':
+          value--;
+        default:
+          run.invalid('Unknown action');
+      }
+      run.check(value >= 0, 'underflow', expected: 'nonnegative', actual: value);
+    }
+  },
+);
+
+Future<void> main(List<String> args) async {
+  exitCode = await runThrowback(args, [counter]);
+}
 ```
 
-This writes `.agents/skills/throwback/SKILL.md` in the current directory.
-Append `--global` to install the skill under your home directory for all
-projects. The Throwback checkout already includes the skill.
+### 2. Find a shorter way to trigger the bug
 
-If `throwback` is on your `PATH`, run `throwback install-skill` in another
-project. Repeating the command leaves a matching copy alone. Review any
-local edits before adding `--force` to replace a different file.
-The [shell installer](https://github.com/LeeMatthewHiggins/throwback/blob/main/tool/install.sh)
-runs the same two Dart commands.
+```sh
+dart run throwback explore counter --strict
+```
 
-See the [CLI reference](tool/TOOL.md) for JSON reports and exit codes.
-For changes to Throwback itself, see [AGENTS.md](AGENTS.md).
+The command exits **1** because the rule failed. Look for these lines.
 
-Try this request in Codex.
+```text
+Throwback · violation · counter · 1 case · 2 checks · 1 violation
+  underflow · step 1 · confirmed reduced · never-negative failed
+```
 
-> Use $throwback to check whether a late search response can overwrite
-> a newer result. Reproduce the failure, fix it, and save a regression.
-> Tell me which event orders you tested and which remain untested.
+The original case took two steps. Throwback removed the reset and
+confirmed in a fresh process that a single decrement still causes
+`underflow`. The CLI also prints a replay command with the path to the
+confirmed JSON **trace**.
 
-## What comes from Blood?
+### 3. Fix the counter and replay the same trace
 
-[Blood](https://github.com/anomalyco/blood) inspired the idea of connecting exploration, shrinking, replay and regression testing. Throwback brings part of that workflow to the existing Dart and Flutter test runners. Its strongest feature is reproducing a failure you can describe. You define the rules and expose the actions Throwback can explore.
+Replace `value--;` with `if (value > 0) value--;`. Run the replay command
+that Throwback printed. It should now report `passed` and exit **0**.
+You can also [run this example entirely in Dart](example/throwback.dart).
 
-[Compare Throwback with Blood](doc/blood.md) and see why **two passing cases can miss both bugs**.
+### 4. Keep the regression test
+
+Use the confirmed trace path in place of `case.json` below. Preview the
+files and check the replay verdict before adding `--apply`.
+
+```sh
+dart pub add dev:test
+dart run throwback save case.json --name counter_underflow --dart-test
+dart run throwback save case.json --name counter_underflow --dart-test --apply
+dart test test/regressions/counter_underflow_test.dart
+```
+
+Commit the JSON file and generated test together. You can save a failing
+case before fixing the bug. A successful write means the files were saved.
+The **Replay** line tells you whether the rule held. Incomplete replays
+write nothing. If your suite [already loads traces](test/regression_test.dart),
+omit `--dart-test` to save just the JSON.
+
+Before committing, review trace inputs for sensitive values. [Pin the reviewed inputs](#keep-reviewed-inputs-fixed) if your CI needs to detect a changed fixture.
 
 ## From a failure to a regression test
 
-```text
-Write a scenario and a rule
-           |
-        Explore ── incomplete or sampled ── inspect coverage and limits
-           |
-       Violation ── shrink ── confirm in a fresh process
-                                   |
-                         Review the JSON trace
-                                   |
-                    Fix the code and replay the trace
-                                   |
-                      Save it and run it in CI
-```
+| Result | What it means | What to do next |
+| --- | --- | --- |
+| `violation` | An action broke the rule. | Inspect the category and failing step. Replay the confirmed trace. |
+| `passed` | Every declared case passed. | Check whether the cases cover the behavior you care about. |
+| `sampled` | Only a sample ran. | Inspect the seed and limits before drawing conclusions. |
+| `inconclusive` | A check, required event or valid execution was missing. | Read the diagnostic and fix the scenario or replay input. |
 
-If the shorter trace fails to reproduce, Throwback tries the original in another fresh process. It recommends only a trace that reproduces the same failure. If neither does, the violation still counts. Check for shared state or missing setup before saving a regression. A complete pass only covers the declared cases.
+If a shorter trace fails to reproduce, Throwback tries the original in
+another fresh process. It recommends only a confirmed input. If neither
+reproduces, the violation still counts. Look for shared state or missing setup.
+
+Throwback controls only the actions you expose. It cannot record a live
+app or force the Dart VM to repeat arbitrary scheduling decisions.
+For one known input and one expected result, a unit test is usually simpler.
+[See how a real Dallow bug was reproduced](doc/dallow.md).
 
 ## Try it in this checkout
 
 Use Dart 3.11 or later. The [clean-checkout trial](doc/quickstart-trial.md)
 used Dart 3.12.2 and Flutter 3.44.4. Only the widget tests need Flutter.
-Run these commands from the root of a fresh Throwback clone.
+The following examples use files from the repository. Start in a fresh directory.
 
 ```sh
+git clone --branch v0.1.0 --depth 1 https://github.com/LeeMatthewHiggins/throwback.git
+cd throwback
 dart pub get --enforce-lockfile
 dart run examples/stale_search.dart
 dart run throwback explore search.latest-result
 dart run throwback check
 ```
 
-The example starts two searches, first `dar` and then `dart`. The second search succeeds. What if the older request finishes last? A broken controller overwrites the new result with stale data or an error. The guarded version ignores both late replies.
+Search A requests `dar`. Search B requests `dart`. The second search succeeds. What if the older request finishes last? A broken controller overwrites the new result with stale data or an error. The guarded version ignores both late replies.
 
 Each arrow shows the view after the first response and then the second.
 The [widget tests](example/flutter/README.md) check the same views.
@@ -116,15 +172,15 @@ The CLI uses the guarded controller by default.
 
 ### Reproduce a race
 
-Choose a trusted Dart registration with `--runner` and set the limits
-for cases, reduction attempts and time per case. The default registration
-is `tool/throwback.dart`.
+The checkout uses the guarded controller in `tool/throwback.dart` by
+default. Select the deliberately broken controller with `--runner`.
 
 ```sh
 dart run throwback --runner examples/buggy.dart explore search.latest-result --max-cases 4 --max-shrinks 50 --timeout-ms 5000
 ```
 
-This deliberately broken runner exits **1**. It finds both failures, reduces each one and starts a fresh Dart process to check that the same failure still occurs. Each failure lists the rule, step and recommended trace path. The printed replay command runs the selected registration directly from the project root. To compare the two controllers with a checked-in trace, run the following commands.
+Expect exit **1** and two categories, `stale-error` and `stale-success`.
+Compare the broken and fixed controllers with the same checked-in trace.
 
 ```sh
 dart run throwback --runner examples/buggy.dart replay examples/stale-search.json
@@ -160,81 +216,6 @@ dart test
 The first command replays the input and previews the destination. Check the separate `Replay` line. The guarded version reports `passed`. The broken version reports `violation · stale-success at step 4`. You can save either outcome, so a successful write alone cannot confirm a fix. An incomplete replay writes nothing.
 
 Review the input for sensitive values before applying. Throwback writes `test/regressions/late-success.json` once and refuses to overwrite an existing case. The [regression test](test/regression_test.dart) picks it up automatically. Remove that JSON file to drop the case.
-
-## Use it in another project
-
-After [installing Throwback](#install), create `tool/throwback.dart` in your package. Here is a small example with a deliberately broken counter.
-
-```dart
-import 'dart:io';
-import 'package:throwback/cli.dart';
-import 'package:throwback/throwback.dart';
-
-final counter = Scenario(
-  id: 'counter',
-  invariant: 'never-negative',
-  requireCheck: true,
-  cases: () sync* {
-    yield [{'op': 'reset'}, {'op': 'decrement'}];
-  },
-  run: (run) {
-    var value = 0;
-    for (final step in run.steps) {
-      switch (step['op']) {
-        case 'reset':
-          value = 0;
-        case 'decrement':
-          value--;
-        default:
-          run.invalid('Unknown action');
-      }
-      run.check(value >= 0, 'underflow', expected: 'nonnegative', actual: value);
-    }
-  },
-);
-
-Future<void> main(List<String> args) async {
-  exitCode = await runThrowback(args, [counter]);
-}
-```
-
-Run `dart run throwback explore counter`. The reduced trace should contain only `decrement`. Guard the decrement with `if (value > 0)` and replay the same file. For async operations, see how the [search example](examples/stale_search.dart) uses a [fake service](examples/search_replay.dart) to complete requests in trace order.
-
-### Add a test in a Dart package
-
-Generating a test requires the checkout or a version newer than 0.0.3.
-
-If your test suite already [loads saved traces](test/regression_test.dart), save just the JSON as above. Otherwise, add `dev:test` to the project and use `--dart-test` to create a test alongside the fixture. Replace `case.json` with the trace you reviewed.
-
-```sh
-dart pub add dev:test
-dart run throwback save case.json --name counter_underflow --dart-test
-dart run throwback save case.json --name counter_underflow --dart-test --apply
-dart test test/regressions/counter_underflow_test.dart
-```
-
-Preview shows both paths and the proposed test. Review the original inputs locally. Stop here to cancel. With `--apply`, Throwback creates both files and refuses to overwrite either. Commit them together. The test replays only this case through the same project runner, so it can fail before the fix and pass afterward. [See the clean-package test](test/save_test.dart).
-
-To remove the case, delete both files. To replace it, preview and save under a new name, verify the new test and remove the old pair. For Flutter UI behavior, use the JSON directly in a [widget test](example/flutter/README.md).
-
-### Keep reviewed inputs fixed
-
-Tests generated with `--dart-test` compare the replay’s `traceDigest` with the one saved at review. Reformatting JSON or reordering object keys is fine. Changing a step, its position, the scenario, version or invariant changes the digest. The generated source contains the digest without the step values. Review the JSON itself before committing it.
-
-By default, `check` and `watch` discover the files currently in `test/regressions/`. To require the same files and inputs in every checkout, commit a `reviewedRegressions` map in your runner. Use project-relative paths with forward slashes. Copy each `traceDigest` from `save --json` or `check --json` after reviewing the fixture. This example requires the [late error](test/regressions/late-error.json) in this checkout.
-
-```dart
-exitCode = await runThrowback(
-  args,
-  [searchScenario(guard: true)],
-  reviewedRegressions: const {
-    'test/regressions/late-error.json':
-        'd2cf38a898d59758f3fe6ab7f407bf36aa4d94269483891bdccdee26f52c85a9',
-  },
-);
-```
-
-A missing, extra or replaced file prevents a pass. To renew a case, review the new JSON, regenerate any paired test with `save --dart-test` and update the committed map. To keep the same name, move the old pair aside first. Run `dart test` and `dart run throwback check` before committing. Regenerate older tests to add the digest check.
 
 ## Choose an example
 
@@ -314,8 +295,6 @@ Seeded generation is always a sample, even after the last requested draw. Use st
 
 ## How replay works
 
-Upgrading from 0.0.3? Exact replay now rejects unread steps. [Check an older trace and preserve its original inputs](doc/trace.md#upgrade-an-older-trace).
-
 - A [v1 trace](examples/stale-search.json) contains the scenario ID and version, invariant ID and concrete steps. Keep the invariant stable when fixing a bug. Increment the scenario version when changing the meaning of its inputs.
 - Each call must start with fresh state. Consume `run.steps` in order. Call `run.invalid` for impossible histories and `run.violate` for genuine failures. Unexpected exceptions are inconclusive.
 - The reducer tries deleting blocks of steps and then calls your optional `simplify` function for shorter inputs. It keeps a candidate only if its `failureIdentity` matches the original scenario, version, invariant and failure category. Step numbers, payloads and source locations can change. It may find a smaller case without finding the absolute minimum.
@@ -324,12 +303,63 @@ Upgrading from 0.0.3? Exact replay now rejects unread steps. [Check an older tra
 
 The [search scenario](examples/stale_search.dart) sets `recordSyntheticState: true` so you can compare the original and reduced views in `report.json`. The report also records the first failing step for each trace, SDK versions, Git revision when available and exploration limits. Expected and actual values are redacted by default and always omitted from CLI stdout. Trace inputs remain intact, so review them before sharing.
 
+## Keep reviewed inputs fixed
+
+Tests generated with `--dart-test` compare the replay’s `traceDigest` with the one saved at review. Reformatting JSON or reordering object keys is fine. Changing a step, its position, the scenario, version or invariant changes the digest. The generated source contains the digest without the step values. Review the JSON itself before committing it.
+
+By default, `check` and `watch` discover the files currently in `test/regressions/`. To require the same files and inputs in every checkout, commit a `reviewedRegressions` map in your runner. Use project-relative paths with forward slashes. Copy each `traceDigest` from `save --json` or `check --json` after reviewing the fixture. This example requires the [late error](test/regressions/late-error.json) in this checkout.
+
+```dart
+exitCode = await runThrowback(
+  args,
+  [searchScenario(guard: true)],
+  reviewedRegressions: const {
+    'test/regressions/late-error.json':
+        'd2cf38a898d59758f3fe6ab7f407bf36aa4d94269483891bdccdee26f52c85a9',
+  },
+);
+```
+
+A missing, extra or replaced file prevents a pass. To renew a case, review the new JSON, regenerate any paired test with `save --dart-test` and update the committed map. To keep the same name, move the old pair aside first. Run `dart test` and `dart run throwback check` before committing. Regenerate older tests to add the digest check.
+
+## Using a coding agent
+
+From a package that depends on Throwback, install the
+[Throwback skill](skills/throwback/SKILL.md) for Codex.
+
+```sh
+dart run throwback install-skill
+```
+
+This writes `.agents/skills/throwback/SKILL.md` in the current directory.
+Append `--global` to install the skill under your home directory for all
+projects. The Throwback checkout already includes the skill.
+
+If `throwback` is on your `PATH`, run `throwback install-skill` in another
+project. Repeating the command leaves a matching copy alone. Review any
+local edits before adding `--force` to replace a different file.
+The [shell installer](https://github.com/LeeMatthewHiggins/throwback/blob/main/tool/install.sh)
+runs the same two Dart commands.
+
+See the [CLI reference](tool/TOOL.md) for JSON reports and exit codes.
+For changes to Throwback itself, see [AGENTS.md](AGENTS.md).
+
+Try this request in Codex.
+
+> Use $throwback to check whether a late search response can overwrite
+> a newer result. Reproduce the failure, fix it, and save a regression.
+> Tell me which event orders you tested and which remain untested.
+
+## What comes from Blood?
+
+[Blood](https://github.com/anomalyco/blood) inspired the idea of connecting exploration, shrinking, replay and regression testing. Throwback brings part of that workflow to the existing Dart and Flutter test runners. Its strongest feature is reproducing a failure you can describe. You define the rules and expose the actions Throwback can explore.
+
+[Compare Throwback with Blood](doc/blood.md) and see why **two passing cases can miss both bugs**.
+
 ## Development
 
-The CLI follows [Very Good CLI’s Dart template](https://cli.vgv.dev/docs/templates/dart_cli). Each command owns its flags and returns a report for the shared text and JSON output. The [development guide](doc/development.md) explains how to run both test suites with Very Good CLI.
-
-For the same formatting as CI, use [Dart 3.12.2](doc/development.md#run-the-tests).
-The Flutter example uses Flutter 3.44.4.
+Use the [CI SDK versions and test commands](doc/development.md#run-the-tests)
+for a reproducible build. CI uses Dart 3.12.2 and Flutter 3.44.4.
 
 ```sh
 dart format --output=none --set-exit-if-changed lib bin tool examples example/throwback.dart test
@@ -337,10 +367,10 @@ dart analyze --fatal-infos
 dart test
 ```
 
-The [Flutter example](example/flutter/README.md) has its own dependencies and tests. The main package uses the Dart SDK alone.
-
-For an optional static analysis of both packages, install [Dallow](https://github.com/LeeMatthewHiggins/dallow), run `flutter pub get` in `example/flutter`, then run `dallow analyze . -r --fail-on never` from the repository root. Dallow reports complexity and code health separately for each package. Use the scenario tests to check which event orders ran.
+The [Flutter example](example/flutter/README.md) has its own dependencies.
+The development guide covers Very Good CLI and [Dallow](https://github.com/LeeMatthewHiggins/dallow).
+Dallow checks code health. Scenario tests check behavior.
 
 ## Roadmap
 
-See the [roadmap](doc/roadmap.md) for what is still planned, the [Blood comparison](doc/blood.md) for the limits of the current approach and [the package experiments](doc/reuse.md) for why Throwback has its own replay format.
+Read the [roadmap](doc/roadmap.md) and [package experiments](doc/reuse.md) for the design decisions behind the first preview.
