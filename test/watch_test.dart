@@ -30,15 +30,13 @@ Future<void> main(List<String> args) async {
 void main() {
   late Directory root;
   File local(String path) => File(p.join(root.path, path));
-  final args = [
+  final watch = [
     File('bin/throwback.dart').absolute.path,
     '--runner',
     'app.dart',
     'watch',
-    'search.latest-result',
-    '--max-shrinks',
-    '0',
   ];
+  final args = [...watch, 'search.latest-result', '--max-shrinks', '0'];
 
   setUp(() {
     root = Directory('.dart_tool').createTempSync('watch test ');
@@ -192,6 +190,58 @@ Future<void> main(List<String> args) async {
     expect(report['status'], 'inconclusive');
     expect(report['message'], contains('Project changed'));
   });
+
+  test(
+    'watch queues only the confirmed original after a failed reduction',
+    () async {
+      final app = local('app.dart')
+        ..writeAsStringSync(
+          "export '../../test/fixtures/leaky_state.dart' show main;",
+        );
+      final process = await Process.start(Platform.resolvedExecutable, [
+        ...watch,
+        'mixed',
+      ], workingDirectory: root.path);
+      final lines = StreamIterator(
+        process.stdout.transform(utf8.decoder).transform(const LineSplitter()),
+      );
+      final errors = process.stderr.transform(utf8.decoder).join();
+      try {
+        final seen = <String>[];
+        while (await lines.moveNext().timeout(const Duration(seconds: 35))) {
+          final line = lines.current;
+          seen.add(line);
+          if (line.startsWith('Watch · violation')) break;
+        }
+        final output = seen.join('\n');
+        expect(output, contains('leaked-pass · step 2 · unconfirmed'));
+        expect(
+          output,
+          contains('leaked-fallback · step 2 · confirmed original'),
+        );
+        final command = seen.singleWhere(
+          (s) => s.startsWith('Watch · dart run'),
+        );
+        final path = command.split(' ').last;
+        expect(path, endsWith('/original.json'));
+        expect(local(path).readAsStringSync(), contains('fallback'));
+        app.writeAsStringSync(_fixed);
+        final replays = <String>[];
+        while (await lines.moveNext().timeout(const Duration(seconds: 35))) {
+          final line = lines.current;
+          if (line.startsWith('Watch · replay ')) replays.add(line);
+          if (line.startsWith('Watch · check ')) break;
+        }
+        expect(replays, [contains(path)]);
+      } finally {
+        process.kill();
+        await lines.cancel();
+        await errors;
+      }
+    },
+    skip: Platform.isWindows,
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
 
   test(
     'rapid edits cancel work, recheck the fix and catch the same bug again',

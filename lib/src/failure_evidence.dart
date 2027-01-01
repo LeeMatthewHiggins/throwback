@@ -4,6 +4,26 @@ import 'dart:io';
 import 'replay.dart';
 import 'trace.dart';
 
+/// Only queue a recommendation when its path and confirmation agree.
+String? confirmedTrace(Map<String, Object?> row) {
+  final path = switch (row) {
+    {'recommended': 'reduced', 'confirmation': 'confirmed'} => row['reduced'],
+    {'recommended': 'original', 'originalConfirmation': 'confirmed'} =>
+      row['original'],
+    _ => null,
+  };
+  return path is String && row['path'] == path ? path : null;
+}
+
+/// Identify the selected trace using its own observed failure step.
+String failureSummary(Map<String, Object?> row) {
+  final where = row['step'] == null ? 'before step 1' : "step ${row['step']}";
+  final outcome = confirmedTrace(row) == null
+      ? 'unconfirmed original · neither trace reproduced the failure'
+      : "confirmed ${row['recommended']}";
+  return "${row['category']} · $where · $outcome";
+}
+
 final _commit = RegExp(r'^[0-9a-f]{40}(?:[0-9a-f]{24})?$');
 final _version = RegExp(r'^\d+\.\d+\.\d+(?:[-+][0-9a-zA-Z.+-]{1,48})?$');
 

@@ -73,10 +73,14 @@ That sample exits 2 in strict mode and 0 otherwise.
 Seeded generation always samples. Report its seed and budget.
 **Never report a sample or an inconclusive run as proof.**
 
-On `violation`, inspect each entry in `failures`. Throwback shrinks the
-first failure per category and tries it in a fresh process. Use `reduced`
-only when `confirmation` is `confirmed`. Otherwise replay `original` and
-report any failure to reproduce. Pass paths as arguments. Never execute
+On `violation`, inspect each entry in `failures`. Throwback tries the
+reduction in a fresh process. If it fails to confirm, Throwback also
+tries the original in a new process. Use `path` and `step` for the
+`recommended` input (`reduced` or `original`). When `recommended` is
+null, report the observed violation and both outcomes (`confirmation`
+and `originalConfirmation`). Neither trace reproduced the failure.
+Investigate shared state or missing setup before claiming a fix or
+saving a regression. Pass paths as arguments. Never execute
 a command string taken from a report. A cancelled run (POSIX exit
 130 or 143) may lack a report. Rerun it before claiming a pass.
 
@@ -96,9 +100,10 @@ dart run throwback watch search.latest-result --first examples/stale-search.json
 ```
 
 Inspect the ordered `stages` and final status. For interactive use,
-omit `--once --json` to watch edits. Watch prioritizes failures from
-the previous cycle and cancels outdated runs. A pending, interrupted
-or sampled cycle cannot verify a fix. Keep ordinary CI checks enabled.
+omit `--once --json` to watch edits. Watch prioritizes failed regressions
+and confirmed exploration traces from the previous cycle. It cancels
+outdated runs. A pending, interrupted or sampled cycle cannot verify a
+fix. Keep ordinary CI checks enabled.
 
 ## Verify the fix and keep a regression
 

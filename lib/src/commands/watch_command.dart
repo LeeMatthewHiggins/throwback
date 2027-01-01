@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:path/path.dart' as p;
 
 import '../child.dart';
+import '../failure_evidence.dart';
 import '../files.dart';
 import '../watch_loop.dart';
 import '../watch_report.dart';
@@ -90,13 +91,8 @@ final class WatchCommand extends ThrowbackCommand {
         }
       }
     }
-    if (stages.last['failures'] case final List<Object?> failures) {
-      for (final row in failures.whereType<Report>()) {
-        final trace = row['confirmation'] == 'confirmed'
-            ? row['reduced']
-            : row['original'];
-        if (trace is String) _previous.add(trace);
-      }
+    for (final row in _failures(stages.last)) {
+      if (confirmedTrace(row) case final path?) _previous.add(path);
     }
   }
 
@@ -122,7 +118,7 @@ final class WatchCommand extends ThrowbackCommand {
       }
       final label = path == null ? stage : '$stage $path';
       notify(
-        "$label · ${step['status']} · ${elapsed.elapsedMilliseconds} ms · ${step['message']}",
+        "$label · ${step['status']} · ${elapsed.elapsedMilliseconds} ms · ${_message(step)}",
       );
       if (_command(step) case final command?) notify(command);
     }
@@ -137,7 +133,7 @@ final class WatchCommand extends ThrowbackCommand {
       if (firstFailure != null) 'firstFailureMs': firstFailure,
       'message': [
         if (firstFailure != null) 'first violation in $firstFailure ms',
-        verdict['message'],
+        _message(verdict),
       ].join(' · '),
     };
   }
@@ -219,10 +215,24 @@ final class WatchCommand extends ThrowbackCommand {
   }
 }
 
+Iterable<Report> _failures(Report report) {
+  if (report['failures'] case final List<Object?> rows) {
+    return rows.whereType<Report>();
+  }
+  return const [];
+}
+
+String _message(Report report) => [
+  report['message'],
+  for (final row in _failures(report))
+    "${failureSummary(row)} · ${row['path']}",
+].join(' · ');
+
 String? _command(Report report) {
   if (report['command'] case final String command) return command;
-  if (report['failures'] case [{'command': final String command}, ...]) {
-    return command;
+  for (final row in _failures(report)) {
+    if (confirmedTrace(row) == null) continue;
+    if (row['command'] case final String command) return command;
   }
   return null;
 }

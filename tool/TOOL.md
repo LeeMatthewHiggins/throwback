@@ -78,8 +78,9 @@ For the same traces under the standard test runners, use
 
 Omit `--once --json` from the watch example for continuous feedback.
 Every cycle starts with any `--first` paths and the last cycle’s failing
-regressions and exploration traces. A confirmed reduction takes priority
-over its original. Watch always follows up with the full `check` and
+regressions and confirmed exploration traces. Watch skips unconfirmed
+exploration inputs unless you request one explicitly with `--first`.
+Watch always follows up with the full `check` and
 the named scenario’s bounded `explore`. Each stage starts a fresh Dart
 process using the selected registration. Run your ordinary Dart or
 Flutter tests separately.
@@ -130,12 +131,10 @@ malformed reports as incomplete.
   `exhausted`, `violations` and `failures`. A finite run can pass only
   within its declared cases. Seeded runs always sample. A violation
   takes precedence over missing coverage.
-- **Failures** include `category`, `original`, `reduced`, `report` and `confirmation`.
-  The `step` field is absent if the rule failed before the first action.
-  Each category gets a directory under
-  `.dart_tool/throwback/` with both traces and `report.json`. Replay
-  the reduced trace if `confirmed` in a fresh process. Otherwise try
-  the original. The printed command invokes the selected registration
+- **Failures** include `category`, `original`, `reduced` and `report`.
+  Each category gets a directory under `.dart_tool/throwback/` with
+  both traces and `report.json`. Use `recommended` to identify a
+  confirmed replay. The printed command invokes the selected registration
   directly and quotes paths for a POSIX shell. For automation, pass
   each argument separately, including filenames containing spaces. Keep
   these artifacts local until reviewed.
@@ -162,13 +161,27 @@ Only violations have a `failureIdentity`. Compare its `scenario`,
 number or stack line can still reproduce the same failure. A worker
 crash, timeout or setup exception cannot confirm a reduction.
 
-Each reduced trace starts in its own Dart process. A clean pass means
-`did not reproduce`. A different identity means `different failure`.
+Throwback replays the reduction in a fresh Dart process and records
+`confirmation`. If it fails to confirm, another fresh process replays
+the original against its own failure identity. `originalConfirmation`
+records that result and is null when the reduction reproduced the failure.
+A clean pass means `did not reproduce`. A different identity means
+`different failure`.
 An invalid history, crash or unfinished worker means `inconclusive`.
-In all three cases the suggested command points to the original input.
-That input can also depend on earlier state. Check for shared caches or
+
+| `recommended` | What to replay |
+| --- | --- |
+| `reduced` | The reduction reproduced the failure. Use its `command`. |
+| `original` | Only the original reproduced the failure. Its `command` keeps the original setup. |
+| `null` | Neither trace reproduced the failure. The original’s `diagnosticCommand` is unconfirmed. There is no `command`. |
+
+`path`, `step` and `steps` describe the selected input, or the original
+for diagnosis. A failure before the first action has no `step`. Compare
+`originalStep` and `reducedStep` for the two observations, and
+`originalSteps` and `reducedSteps` for their lengths. A violation still
+exits 1 even if neither trace confirms. Check for shared caches or
 missing setup before saving a regression. The [leaky cache fixture](../test/fixtures/leaky_state.dart)
-exercises all three outcomes.
+exercises these outcomes.
 
 Each exploration failure's `report` path points to `report.json`. It
 records the Dart version, Flutter version from pub’s package configuration
