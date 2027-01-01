@@ -37,9 +37,11 @@ class for each command. Add new command options there or in the relevant
 [entry point](../lib/cli.dart) owns the JSON schema, text output and exit
 codes. Test both output modes in [the CLI suite](../test/cli_test.dart).
 
-Throwback loads a trusted project entry point and can start a fresh process
-for every failure category. Those processes use Dart’s standard streams
-and perform no automatic update checks or shell configuration changes.
+The standalone `install-skill` command reads the packaged skill without
+loading project code. Scenario commands load a trusted entry point and
+can start a fresh process for every failure category. Those processes use
+Dart’s standard streams and perform no automatic update checks or shell
+configuration changes.
 
 ## Refresh the Dallow badge
 

@@ -12,7 +12,17 @@ You write a **scenario** that supplies possible inputs or event orders and check
 
 ## Install
 
-With Dart 3.11 or later, add Throwback to the project you want to test.
+With Dart 3.11 or later, activate the CLI from pub.dev.
+
+```sh
+dart pub global activate throwback
+```
+
+Run `throwback --help` if Dart’s pub executables are on your `PATH`.
+Otherwise use `dart pub global run throwback --help`.
+
+To write and run scenarios, add Throwback to the project you want to test.
+Global activation leaves your project dependencies unchanged.
 
 ```sh
 dart pub add dev:throwback
@@ -22,14 +32,27 @@ dart pub add dev:throwback
 
 ## Using a coding agent
 
-Follow the [Throwback skill](skills/throwback/SKILL.md) to reproduce a bug,
-check a fix against the same trace and keep a regression. The
-[CLI reference](tool/TOOL.md) explains the JSON reports and exit codes.
+To activate the latest CLI from GitHub and install the
+[Throwback skill](skills/throwback/SKILL.md), paste this in your project
+root. You need Dart and Git. The command works without changing `PATH`.
+
+```sh
+dart pub global activate --source git https://github.com/LeeMatthewHiggins/throwback.git && dart pub global run throwback install-skill
+```
+
+The [installer](tool/install.sh) writes `.agents/skills/throwback/SKILL.md`
+in the current directory. Append `--global` to install under your home
+directory for all projects. The Throwback checkout already includes
+the skill.
+
+With the CLI activated, use `throwback install-skill` in another project.
+Running it again leaves an identical copy alone. Review local edits before
+adding `--force` to replace a different file.
+
+See the [CLI reference](tool/TOOL.md) for JSON reports and exit codes.
 For changes to Throwback itself, see [AGENTS.md](AGENTS.md).
 
-This checkout exposes `$throwback` to Codex through `.agents/skills`.
-To use it in another repository, copy the `skills/throwback` directory
-into that repository's `.agents/skills/` directory. Try this request.
+Try this request in Codex.
 
 > Use $throwback to check whether a late search response can overwrite
 > a newer result. Reproduce the failure, fix it, and save a regression.
@@ -171,6 +194,7 @@ Run `dart run throwback --help` to list commands. Use `dart run throwback explor
 
 | Command | Purpose |
 | --- | --- |
+| `install-skill [--global] [--force]` | Install the bundled agent skill without running project code. |
 | `explore <scenario> [--strict]` | Run the supplied cases or seeded draws and reduce the first violation of each category. |
 | `replay <file>` | Replay the saved steps using the registered scenario. |
 | `save <file> --name <case>` | Replay and preview a regression. Add `--apply` to write it. |
@@ -180,7 +204,7 @@ Use `--json` for a machine-readable report. The defaults are `--max-cases 100`, 
 
 | Exit | Meaning |
 | --- | --- |
-| 0 | All listed cases passed, a non-strict sample passed, or the requested save or preview succeeded. |
+| 0 | All listed cases passed, a non-strict sample passed, or the requested save, preview or skill installation succeeded. |
 | 1 | A scenario violated its invariant. |
 | 2 | Execution was inconclusive, or a strict run stopped at a sample. |
 | 64 | Invalid invocation, unreadable trace format or unknown scenario. |

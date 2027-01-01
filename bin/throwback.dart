@@ -1,15 +1,11 @@
 import 'dart:io';
 
 import 'package:throwback/cli.dart';
+import 'package:throwback/src/command_runner.dart';
 
-/// Always load the current project's trusted entry point, never a path from
-/// the trace. The entry point can also run directly via dart run.
+/// Only scenario commands load the current project's trusted entry point.
 Future<void> main(List<String> args) async {
-  final options = args.takeWhile((arg) => arg != '--');
-  if (args.isEmpty ||
-      args.first == 'help' ||
-      options.contains('--help') ||
-      options.contains('-h')) {
+  if (!ThrowbackCommandRunner(const {}).needsProject(args)) {
     exitCode = await runThrowback(args, const []);
     return;
   }

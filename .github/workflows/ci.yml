@@ -46,6 +46,15 @@ jobs:
           dart pub global run very_good_cli:very_good dart test --no-optimization
       - run: dart test
         if: matrix.os == 'macos-latest'
+      - name: Verify the activated CLI and bundled skill
+        shell: bash
+        run: |
+          dart pub global activate --source git "$GITHUB_WORKSPACE"
+          project=$(mktemp -d)
+          cd "$project"
+          dart pub global run throwback install-skill
+          cmp .agents/skills/throwback/SKILL.md "$GITHUB_WORKSPACE/skills/throwback/SKILL.md"
+          dart pub global run throwback install-skill
       - name: Require all checked search cases and a late reply
         run: dart run throwback explore search.latest-result --strict
       - run: dart run example/throwback.dart

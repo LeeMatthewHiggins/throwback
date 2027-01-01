@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Install the bundled coding agent skill with `throwback install-skill` in a project or add `--global` for all projects. Existing edits are preserved unless you pass `--force`.
+- Include an agent guide, a reusable verification skill and tested CLI examples.
+
 ## 0.0.2
 
 - Get command-specific help with `dart run throwback explore --help` or `dart run throwback help save`, even before registering a scenario.

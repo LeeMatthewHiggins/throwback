@@ -10,6 +10,12 @@ single assertion cover it, a normal test may be enough. Choose Throwback
 when the question is **which sequence breaks the rule?** If the user
 already has a trace, start with replay.
 
+If asked to install this skill in another project that already depends
+on Throwback, run `dart run throwback install-skill --json` from its root.
+Use `--global` only for a user-wide install. Review existing edits before
+replacing a skill with `--force`. Installing the skill never registers
+scenarios or modifies dependencies.
+
 ## Find or build the scenario
 
 Work from the target package root. Inspect `pubspec.yaml` and
