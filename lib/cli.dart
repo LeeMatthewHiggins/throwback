@@ -90,7 +90,10 @@ Future<int> _execute(
   if (scenarios == null) {
     final path = runner.projectRunner(arguments);
     if (path != null) {
-      return await runDartChild([projectEntry(path, Platform.script), ...arguments]);
+      return await runDartChild([
+        projectEntry(path, Platform.script),
+        ...arguments,
+      ]);
     }
   }
   final report = await runner.run(arguments);
