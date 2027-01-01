@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:throwback/test_events.dart';
 import 'package:throwback/throwback.dart' as tb;
 
 import '../../../examples/search_replay.dart';
@@ -103,6 +104,14 @@ void _testOrder(
     );
     final stale = outcome == 'error' ? 'error' : 'dar';
     final fails = isLate && !guarded;
+    if (isLate && Platform.environment['THROWBACK_EVENTS'] == '1') {
+      final file = outcome == 'error' ? 'stale-search' : 'stale-success';
+      recordReplay(
+        result,
+        path: '../../examples/$file.json',
+        expectedCategory: fails ? 'stale-$outcome' : null,
+      );
+    }
     expect(
       result.status,
       fails ? tb.Status.violation : tb.Status.passed,

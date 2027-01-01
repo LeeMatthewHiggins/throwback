@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "runner": "dart",
+  "entryPoint": "tool/throwback.dart",
+  "status": "sampled",
+  "scenario": "search.latest-result",
+  "invariant": "latest-success-remains-visible",
+  "strict": false,
+  "cases": 3,
+  "maxCases": 3,
+  "maxShrinks": 100,
+  "shrinkBudgetMs": 10000,
+  "timeoutMs": 5000,
+  "exhausted": false,
+  "checks": 4,
+  "coverage": [
+    "late-reply"
+  ],
+  "missingCoverage": [],
+  "violations": 0,
+  "failures": [],
+  "message": "search.latest-result · 3 cases · 4 checks · 0 violations",
+  "exitCode": 0
+}

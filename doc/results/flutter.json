@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "runner": "flutter test",
+  "runnerExitCode": 0,
+  "status": "passed",
+  "cases": 2,
+  "results": [
+    {
+      "scenario": "search.latest-result",
+      "scenarioVersion": 1,
+      "invariant": "latest-success-remains-visible",
+      "suiteID": 0,
+      "testID": 3,
+      "path": "../../examples/stale-search.json",
+      "status": "passed",
+      "checks": 2
+    },
+    {
+      "scenario": "search.latest-result",
+      "scenarioVersion": 1,
+      "invariant": "latest-success-remains-visible",
+      "suiteID": 0,
+      "testID": 7,
+      "path": "../../examples/stale-success.json",
+      "status": "passed",
+      "checks": 2
+    }
+  ],
+  "demonstrations": [
+    {
+      "scenario": "search.latest-result",
+      "scenarioVersion": 1,
+      "invariant": "latest-success-remains-visible",
+      "suiteID": 0,
+      "testID": 5,
+      "path": "../../examples/stale-search.json",
+      "status": "violation",
+      "checks": 2,
+      "failureIdentity": {
+        "scenario": "search.latest-result",
+        "scenarioVersion": 1,
+        "invariant": "latest-success-remains-visible",
+        "category": "stale-error"
+      },
+      "expectedCategory": "stale-error"
+    },
+    {
+      "scenario": "search.latest-result",
+      "scenarioVersion": 1,
+      "invariant": "latest-success-remains-visible",
+      "suiteID": 0,
+      "testID": 9,
+      "path": "../../examples/stale-success.json",
+      "status": "violation",
+      "checks": 2,
+      "failureIdentity": {
+        "scenario": "search.latest-result",
+        "scenarioVersion": 1,
+        "invariant": "latest-success-remains-visible",
+        "category": "stale-success"
+      },
+      "expectedCategory": "stale-success"
+    }
+  ],
+  "exitCode": 0
+}
