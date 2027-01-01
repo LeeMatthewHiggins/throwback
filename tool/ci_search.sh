@@ -15,9 +15,19 @@ result=$(dart "$entry" explore search.latest-result --strict --max-cases "$limit
   --max-shrinks 100 --timeout-ms 2000 --json) || code=$?
 
 # Use an allowlist so diagnostics and observed application state stay local.
-report=$(jq -se --argjson exit "$code" '
+report=$(jq -se --argjson exit "$code" --argjson limit "$limit" '
+  def count: type == "number" and isfinite and . >= 0 and . == floor;
+  def valid_pass:
+    .status == "passed" and .exhausted == true and
+    .invariant == "latest-success-remains-visible" and
+    .maxCases == $limit and .maxShrinks == 100 and .timeoutMs == 2000 and
+    all((.cases, .checks, .violations); count) and
+    .cases == $limit and .checks >= $limit and .violations == 0 and
+    .coverage == ["late-reply"] and .missingCoverage == [] and .failures == [];
+
   select(length == 1) | .[0] | select(.scenario == "search.latest-result")
   | select(.schemaVersion == 1 and .exitCode == $exit and .strict == true)
+  | select($exit != 0 or valid_pass)
   | {schemaVersion, status, exitCode, scenario, invariant, cases, maxCases,
      checks, maxShrinks, timeoutMs, exhausted, missingCoverage, violations,
      failures: [.failures[] | {category, step, confirmation, command, original, failureIdentity}
@@ -25,10 +35,6 @@ report=$(jq -se --argjson exit "$code" '
 ' <<<"$result")
 echo "$report"
 if [[ $code == 0 ]]; then
-  jq -e --argjson limit "$limit" '
-    .status == "passed" and .exhausted and .cases == $limit and
-    .checks >= $limit and .missingCoverage == [] and .violations == 0 and .failures == []
-  ' <<<"$report" >/dev/null
   exit 0
 fi
 
