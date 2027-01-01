@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.0.3
 
+- Activate the CLI from pub.dev with `dart pub global activate throwback`.
 - Install the bundled coding agent skill with `throwback install-skill` in a project or add `--global` for all projects. Existing edits are preserved unless you pass `--force`.
 - Include an agent guide, a reusable verification skill and tested CLI examples.
 
