@@ -84,6 +84,12 @@ the named scenario’s bounded `explore`. Each stage starts a fresh Dart
 process using the selected registration. Run your ordinary Dart or
 Flutter tests separately.
 
+Watch treats inconsistent stage reports as inconclusive. A passing
+`check` needs one passing result for each saved trace. A strict exploration
+must finish within its case limit, report at least as many checks as cases,
+cover every required event and report no violations or failures. A genuine
+violation still takes priority over an inconclusive stage.
+
 Watch polls local file metadata every 150 ms. It follows Dart files
 in the project, `pubspec.yaml`, `pubspec.lock`, the registration,
 `test/regressions/` and priority traces. It skips hidden directories,

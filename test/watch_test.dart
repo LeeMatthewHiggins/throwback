@@ -52,11 +52,11 @@ void main() {
   });
   tearDown(() => root.deleteSync(recursive: true));
 
-  Future<_Json> once(List<String> options, int code) async {
+  Future<_Json> once(List<String> options, int code, {int maxCases = 3}) async {
     final result = await Process.run(Platform.resolvedExecutable, [
       ...args,
       '--max-cases',
-      '3',
+      '$maxCases',
       ...options,
       '--json',
     ], workingDirectory: root.path);
@@ -65,6 +65,66 @@ void main() {
     expect(data['exitCode'], code);
     return data;
   }
+
+  void replaceStage(String stage, _Json fields) {
+    final report = jsonEncode({
+      'schemaVersion': 1,
+      'runner': 'dart',
+      'exitCode': 0,
+      'status': 'passed',
+      'message': 'synthetic',
+      ...fields,
+    });
+    local('app.dart').writeAsStringSync("""
+import '../../tool/throwback.dart' as demo;
+
+Future<void> main(List<String> args) async {
+  if (!args.contains('$stage')) return demo.main(args);
+  print(r'$report');
+}
+""");
+  }
+
+  test('strict watch accepts a complete cycle', () async {
+    final report = await once(['--once', '--strict'], 0, maxCases: 4);
+    expect(report['status'], 'passed');
+    final stages = (report['stages']! as List<Object?>).cast<_Json>();
+    expect(stages.map((s) => s['status']), ['passed', 'passed']);
+  });
+
+  test(
+    'strict watch rejects a pass with missing checks and coverage',
+    () async {
+      replaceStage('explore', {
+        'scenario': 'search.latest-result',
+        'cases': 1,
+        'checks': 0,
+        'violations': 0,
+        'failures': [],
+        'exhausted': true,
+        'strict': true,
+        'missingCoverage': ['late-reply'],
+      });
+      final report = await once(['--once', '--strict'], 2, maxCases: 4);
+      expect(report['status'], 'inconclusive');
+      final stages = (report['stages']! as List<Object?>).cast<_Json>();
+      expect(stages.map((s) => s['status']), ['passed', 'inconclusive']);
+    },
+  );
+
+  test('strict watch rejects a passing check with a failed row', () async {
+    replaceStage('check', {
+      'cases': 2,
+      'results': [
+        {'path': 'test/regressions/one.json', 'status': 'passed'},
+        {'path': 'test/regressions/two.json', 'status': 'violation'},
+      ],
+    });
+    final report = await once(['--once', '--strict'], 2, maxCases: 4);
+    expect(report['status'], 'inconclusive');
+    final stages = (report['stages']! as List<Object?>).cast<_Json>();
+    expect(stages.map((s) => s['status']), ['inconclusive', 'passed']);
+  });
 
   test(
     'watch requires a bounded lifetime for JSON and preserves strict samples',
@@ -92,6 +152,7 @@ void main() {
       expect(stages.first['path'], first);
       expect(stages.first['category'], 'stale-success');
       expect(stages[1]['cases'], 2);
+      expect(stages.map((s) => s['status']), everyElement('violation'));
       expect(
         report['firstFailureMs'],
         inInclusiveRange(0, report['elapsedMs']! as int),
