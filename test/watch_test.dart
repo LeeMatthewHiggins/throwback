@@ -99,6 +99,22 @@ void main() {
     },
   );
 
+  test('a changed registration cannot substitute a passing trace', () async {
+    local('app.dart').writeAsStringSync("""
+import '../../tool/throwback.dart' as demo;
+
+Future<void> main(List<String> args) {
+  if (args.contains('replay')) {
+    return demo.main(['replay', 'test/regressions/one.json', '--json']);
+  }
+  return demo.main(args);
+}
+""");
+    final report = await once(['--once', '--first', 'deleted.json'], 2);
+    expect(report['status'], 'inconclusive');
+    expect(report['message'], contains('requested trace'));
+  });
+
   test('a changed registration invalidates a one-cycle report', () async {
     local('app.dart').writeAsStringSync("""
 import 'dart:io';

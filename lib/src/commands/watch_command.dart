@@ -160,6 +160,9 @@ final class WatchCommand extends ThrowbackCommand {
       );
       final Object? data = jsonDecode(utf8.decode(output.takeBytes()));
       final result = _checked(code, data);
+      if (args.first == 'replay' && result['status'] != 'inconclusive') {
+        return _validateReplay(args.last, result);
+      }
       return _validateStage(args.first, result);
     } on FormatException {
       return _incomplete('Check the registration and runner output');
@@ -168,6 +171,13 @@ final class WatchCommand extends ThrowbackCommand {
     } on ProcessException {
       return _incomplete('Could not launch the registration');
     }
+  }
+
+  Report _validateReplay(String path, Report result) {
+    if (result['cases'] != 1 || result['path'] != path) {
+      return _incomplete('Replay did not match the requested trace');
+    }
+    return _validateSaved('replay', result);
   }
 
   Report _validateStage(String stage, Report result) {
