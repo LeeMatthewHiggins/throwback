@@ -8,6 +8,13 @@ import 'throwback.dart';
 
 typedef _Json = Map<String, Object?>;
 
+/// The rule a replay should exercise, declared independently of its marker.
+typedef ReplayIdentity = ({
+  String scenario,
+  int scenarioVersion,
+  String invariant,
+});
+
 enum TestRunner {
   dart('dart test'),
   flutter('flutter test');
@@ -43,22 +50,46 @@ void recordReplay(
 /// Inspect one complete JSON reporter stream and its process exit code.
 /// Apply this to dedicated suites. Any skipped or retried test makes a pass
 /// inconclusive. Use [requiredPaths] to detect missing or filtered replays.
+/// Each path in [requiredIdentities] also requires a regular replay. All
+/// markers for that path must match its rule, including demonstrations.
+/// These checks do not compare the underlying trace steps.
 Map<String, Object?> testReport(
   Iterable<String> lines, {
   required TestRunner runner,
   required int runnerExitCode,
   required Iterable<String> requiredPaths,
+  Map<String, ReplayIdentity> requiredIdentities = const {},
 }) {
-  final events = _Events(runner);
+  var events = _Events(runner);
   try {
     for (final line in lines) {
       if (line.trim().isNotEmpty) events.add(jsonDecode(line));
     }
-    return events.report(runnerExitCode, requiredPaths);
   } on FormatException {
     // Reporter output can include arbitrary console output and stack traces.
-    return _Events(runner).report(runnerExitCode, requiredPaths);
+    events = _Events(runner);
   }
+  return events.report(runnerExitCode, requiredPaths, requiredIdentities);
+}
+
+bool _matchesIdentities(
+  Iterable<_Json> records,
+  Map<String, ReplayIdentity> identities,
+) {
+  if (identities.isEmpty) return true;
+  final missing = identities.keys.toSet();
+  for (final row in records) {
+    final path = row['path'];
+    final expected = identities[path];
+    if (expected == null) continue;
+    if (row['scenario'] != expected.scenario ||
+        row['scenarioVersion'] != expected.scenarioVersion ||
+        row['invariant'] != expected.invariant) {
+      return false;
+    }
+    if (row['expectedCategory'] == null) missing.remove(path);
+  }
+  return missing.isEmpty;
 }
 
 void _require(bool condition) {
@@ -210,13 +241,18 @@ final class _Events {
     }
   }
 
-  _Json report(int code, Iterable<String> requiredPaths) {
+  _Json report(
+    int code,
+    Iterable<String> requiredPaths,
+    Map<String, ReplayIdentity> requiredIdentities,
+  ) {
     final records = _tests.values.map((t) => t.record).nonNulls;
     final results = records
         .where((r) => r['expectedCategory'] == null)
         .toList();
     final demos = records.where((r) => r['expectedCategory'] != null).toList();
-    final complete = _complete(code);
+    final complete =
+        _complete(code) && _matchesIdentities(records, requiredIdentities);
     var status = Status.inconclusive;
     if (complete && records.any(_unexpectedViolation)) {
       status = Status.violation;

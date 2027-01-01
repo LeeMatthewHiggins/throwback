@@ -46,11 +46,19 @@ Future<_Json> _marker(int id, {bool broken = false, String? demo}) async {
   };
 }
 
+_Json _changed(_Json event, String key, Object value) {
+  final message = event['message'] as String;
+  final marker = jsonDecode(message.substring('throwback:'.length)) as _Json;
+  marker[key] = value;
+  return {...event, 'message': 'throwback:${jsonEncode(marker)}'};
+}
+
 _Json _report(
   List<Object?> events, {
   int exit = 0,
   int suites = 1,
   TestRunner runner = TestRunner.flutter,
+  Map<String, ReplayIdentity> identities = const {},
 }) => testReport(
   [
     '{"type":"start","protocolVersion":"0.1.1"}',
@@ -61,10 +69,58 @@ _Json _report(
   runner: runner,
   runnerExitCode: exit,
   requiredPaths: ['3.json'],
+  requiredIdentities: identities,
 );
 
 void main() {
+  const counter = (
+    scenario: 'counter',
+    scenarioVersion: 1,
+    invariant: 'positive',
+  );
   for (final runner in TestRunner.values) {
+    test('$runner checks each required marker field independently', () async {
+      final marker = await _marker(3);
+      _Json report(_Json event, {bool pathOnly = false}) => _report(
+        [_start(3, 0), event, _end(3), _done],
+        runner: runner,
+        identities: pathOnly ? const {} : const {'3.json': counter},
+      );
+      expect(report(marker)['exitCode'], 0);
+      for (final change in [
+        _changed(marker, 'scenario', 'timer'),
+        _changed(marker, 'scenarioVersion', 2),
+        _changed(marker, 'invariant', 'nonnegative'),
+      ]) {
+        expect(report(change, pathOnly: true)['exitCode'], 0);
+        final result = report(change);
+        expect(result['status'], 'inconclusive');
+        expect(result['exitCode'], 2);
+      }
+      final broken = await _marker(3, broken: true);
+      expect(report(broken)['exitCode'], 1);
+      expect(report(_changed(broken, 'scenario', 'timer'))['exitCode'], 2);
+    });
+
+    test('$runner requires a regular replay for each declared rule', () async {
+      final regular = [_start(3, 0), await _marker(3), _end(3)];
+      _Json report([_Json? extra]) => _report(
+        [
+          ...regular,
+          if (extra != null) ...[_start(4, 0), extra, _end(4)],
+          _done,
+        ],
+        runner: runner,
+        identities: const {'4.json': counter},
+      );
+      expect(report()['exitCode'], 2);
+      expect(
+        report(await _marker(4, broken: true, demo: 'zero'))['exitCode'],
+        2,
+      );
+      expect(report(await _marker(4))['exitCode'], 0);
+    });
+
     test('$runner honors skip notifications even after success', () async {
       final marker = await _marker(3);
       final skip = {
