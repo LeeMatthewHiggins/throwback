@@ -21,11 +21,13 @@ Future<int> runDartChild(
   Process? started;
   ProcessSignal? interrupted;
   Timer? force;
+  final interruptedDrain = Completer<void>();
 
   void stop(ProcessSignal signal) {
     interrupted ??= signal;
     final child = started;
     if (child == null) return;
+    if (!interruptedDrain.isCompleted) interruptedDrain.complete();
     child.kill(signal);
     // The launcher gives watch time to stop a registration, which gives
     // the registration time to stop its own replay worker.
@@ -59,7 +61,7 @@ Future<int> runDartChild(
     );
     started = child;
     if (interrupted case final signal?) stop(signal);
-    final code = await _wait(child, output, timeout);
+    final code = await _wait(child, output, timeout, interruptedDrain);
     if (interrupted case final signal?) throw Interrupted(signal);
     return code < 0 ? 128 - code : code;
   } finally {
@@ -74,19 +76,33 @@ Future<int> _wait(
   Process child,
   BytesBuilder? output,
   Duration? timeout,
+  Completer<void> interruptedDrain,
 ) async {
   if (output == null) return child.exitCode;
-  final stream = child.stdout.forEach(output.add);
-  final errors = child.stderr.drain<void>();
+  final pipes = [child.stdout.listen(output.add), child.stderr.listen(null)];
+  final drained = Future.wait([
+    for (final pipe in pipes) pipe.asFuture<void>(),
+  ]).then((_) => true, onError: (Object _) => false);
   final timer = timeout == null
       ? null
-      : Timer(timeout, () => child.kill(ProcessSignal.sigkill));
+      : Timer(timeout, () {
+          if (!interruptedDrain.isCompleted) interruptedDrain.complete();
+          child.kill(ProcessSignal.sigkill);
+        });
   try {
     final code = await child.exitCode;
-    await stream;
-    await errors;
-    return code;
+    // A helper can inherit either pipe and keep it open after the worker
+    // exits. Allow buffered bytes to arrive, but never trust a partial report.
+    final complete = await Future.any([
+      drained,
+      interruptedDrain.future.then((_) => false),
+    ]).timeout(const Duration(seconds: 1), onTimeout: () => false);
+    if (interruptedDrain.isCompleted) {
+      return -ProcessSignal.sigkill.signalNumber;
+    }
+    return complete ? code : 2;
   } finally {
     timer?.cancel();
+    await Future.wait([for (final pipe in pipes) pipe.cancel()]);
   }
 }
