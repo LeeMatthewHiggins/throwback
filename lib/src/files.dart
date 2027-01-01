@@ -7,7 +7,7 @@ import 'trace.dart';
 
 /// Resolve the operator's choice before launching a Dart process. An absolute
 /// script argument also prevents a leading dash from selecting a VM flag.
-String projectEntry(String path) {
+String projectEntry(String path, Uri launcher) {
   const error = FormatException(
     'Choose a trusted project-relative .dart runner from the package root '
     '(default tool/throwback.dart).',
@@ -20,7 +20,17 @@ String projectEntry(String path) {
     throw error;
   }
   final root = Directory.current.resolveSymbolicLinksSync();
-  if (!p.isWithin(root, file.resolveSymbolicLinksSync())) throw error;
+  final target = file.resolveSymbolicLinksSync();
+  if (!p.isWithin(root, target)) throw error;
+  if (launcher.scheme == 'file' &&
+      FileSystemEntity.identicalSync(
+        target,
+        File.fromUri(launcher).resolveSymbolicLinksSync(),
+      )) {
+    throw const FormatException(
+      'Choose a registration other than the CLI itself.',
+    );
+  }
   return file.absolute.path;
 }
 

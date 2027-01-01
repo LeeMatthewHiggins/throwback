@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
+import 'package:throwback/src/files.dart' show projectEntry;
 
 typedef _Json = Map<String, Object?>;
 
@@ -30,6 +31,18 @@ Future<void> main(List<String> args) => demo.main(args);
     [entry, ...args],
     workingDirectory: root.path,
   );
+
+  test('the CLI cannot launch itself as a project runner', () {
+    final launcher = File(entry).uri;
+    expect(
+      () => projectEntry('bin/throwback.dart', launcher),
+      throwsFormatException,
+    );
+    expect(
+      projectEntry('tool/throwback.dart', launcher),
+      endsWith('throwback.dart'),
+    );
+  });
 
   test(
     'the selected registration confirms and prints a local replay',
