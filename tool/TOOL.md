@@ -82,19 +82,20 @@ For the same traces under the standard test runners, use
 ## Watch mode
 
 Omit `--once --json` from the watch example for continuous feedback.
-Every cycle starts with any `--first` paths and the last cycle’s failing
-regressions and confirmed exploration traces. Watch skips unconfirmed
+Every cycle starts with any `--first` paths, then replays failed
+regressions and confirmed exploration traces from the last completed
+cycle. Watch refreshes these failures even when there are no saved
+regressions. A cancelled cycle leaves them intact. Watch skips unconfirmed
 exploration inputs unless you request one explicitly with `--first`.
-Watch always follows up with the full `check` and
-the named scenario’s bounded `explore`. Each stage starts a fresh Dart
-process using the selected registration. Run your ordinary Dart or
-Flutter tests separately.
+Watch then runs the full `check` and the named scenario’s bounded
+`explore`. Each stage starts a fresh Dart process using the selected
+registration. Run your ordinary Dart or Flutter tests separately.
 
-Watch treats inconsistent stage reports as inconclusive. A passing
+An empty regression suite or inconsistent stage report makes the cycle
+inconclusive unless a stage finds a violation. A passing
 `check` needs one passing result for each saved trace. A strict exploration
 must finish within its case limit, report at least as many checks as cases,
-cover every required event and report no violations or failures. A genuine
-violation still takes priority over an inconclusive stage.
+cover every required event and report no violations or failures.
 
 Watch polls local file metadata every 150 ms. It follows Dart files
 in the project, `pubspec.yaml`, `pubspec.lock`, the registration,

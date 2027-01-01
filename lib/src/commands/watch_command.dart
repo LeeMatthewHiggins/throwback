@@ -77,10 +77,12 @@ final class WatchCommand extends ThrowbackCommand {
   }
 
   void _remember(Report result) {
+    // WatchLoop calls this only after a complete, current cycle. An empty
+    // suite has no results list, but still replaces the previous failures.
+    _previous.clear();
     final stages = result['stages']! as List<Report>;
     final check = stages.firstWhere((row) => row['stage'] == 'check');
     if (check['results'] case final List<Object?> rows) {
-      _previous.clear();
       for (final row in rows) {
         if (row case {
           'path': final String path,
@@ -157,13 +159,10 @@ final class WatchCommand extends ThrowbackCommand {
       );
       final Object? data = jsonDecode(utf8.decode(output.takeBytes()));
       final result = _checked(code, data);
-      if (result['status'] == 'inconclusive' &&
-          !result.containsKey('results')) {
-        return result;
-      }
       return switch (args.first) {
-        'replay' => _validateReplay(args.last, result),
         'check' => _validateSaved(result),
+        _ when result['status'] == 'inconclusive' => result,
+        'replay' => _validateReplay(args.last, result),
         _ => _validateExploration(result),
       };
     } on FormatException {
@@ -198,6 +197,9 @@ final class WatchCommand extends ThrowbackCommand {
     final files = regressionFiles().toSet();
     if (!files.containsAll(_required)) {
       return _incomplete('Regression deleted. Restore it or restart watch.');
+    }
+    if (result['status'] == 'inconclusive' && !result.containsKey('results')) {
+      return result;
     }
     if (!consistentRegressions(result, files)) {
       return _incomplete('Inconsistent regression results');

@@ -50,6 +50,14 @@ void main() {
   });
   tearDown(() => root.deleteSync(recursive: true));
 
+  Future<void> waitForBlockedCheck() async {
+    final start = Stopwatch()..start();
+    while (!local('ready').existsSync() && start.elapsed.inSeconds < 25) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    expect(local('ready').existsSync(), isTrue);
+  }
+
   Future<_Json> once(List<String> options, int code, {int maxCases = 3}) async {
     final result = await Process.run(Platform.resolvedExecutable, [
       ...args,
@@ -244,6 +252,79 @@ Future<void> main(List<String> args) async {
   );
 
   test(
+    'an empty suite keeps only the last complete cycle’s failures',
+    () async {
+      const first = 'priority.json';
+      local('test/regressions/one.json').renameSync(local(first).path);
+      local('test/regressions/two.json').deleteSync();
+      final app = local('app.dart')..writeAsStringSync(_broken);
+      final process = await Process.start(Platform.resolvedExecutable, [
+        ...args,
+        '--max-cases',
+        '3',
+        '--first',
+        first,
+      ], workingDirectory: root.path);
+      final lines = StreamIterator(
+        process.stdout.transform(utf8.decoder).transform(const LineSplitter()),
+      );
+      final errors = process.stderr.transform(utf8.decoder).join();
+      String? previous;
+
+      Future<void> cycle(String verdict) async {
+        final events = await _until(lines, errors, verdict);
+        // An edit can interrupt a cycle after its replays. Only the last
+        // start belongs to this verdict. Keep every replay within that run.
+        final start = events.lastIndexOf('Watch · running');
+        expect(start, greaterThanOrEqualTo(0), reason: events.join('\n'));
+        final output = events.skip(start + 1);
+        final replays = output
+            .where((line) => line.startsWith('Watch · replay '))
+            .map((line) => line.split(' · ')[1].substring('replay '.length));
+        expect(replays, [first, ?previous]);
+        expect(output, contains(contains('No regression traces')));
+        final exploration = output.singleWhere(
+          (line) => line.startsWith('Watch · explore '),
+        );
+        if (verdict == 'violation') {
+          final trace = exploration.split(' · ').last;
+          expect(trace, endsWith('/reduced.json'));
+          expect(trace, isNot(previous));
+          previous = trace;
+        } else {
+          expect(exploration, contains('sampled'));
+          previous = null;
+        }
+      }
+
+      try {
+        await cycle('violation');
+        for (var edit = 1; edit <= 3; edit++) {
+          local('change.dart').writeAsStringSync('// edit $edit');
+          await cycle('violation');
+        }
+
+        // Interrupt a run in which both priority traces have already passed.
+        // Leave those lines in the stream so the next assertion sees both
+        // the interrupted and completed runs.
+        app.writeAsStringSync(_blocking);
+        await waitForBlockedCheck();
+        app.writeAsStringSync(_fixed);
+        await cycle('inconclusive');
+        expect(local('cancelled').existsSync(), isTrue);
+        local('change.dart').writeAsStringSync('// after the fix');
+        await cycle('inconclusive');
+      } finally {
+        process.kill();
+        await lines.cancel();
+        await errors;
+      }
+    },
+    skip: Platform.isWindows,
+    timeout: const Timeout(Duration(minutes: 3)),
+  );
+
+  test(
     'rapid edits cancel work, recheck the fix and catch the same bug again',
     () async {
       final app = local('app.dart')..writeAsStringSync(_blocking);
@@ -255,23 +336,11 @@ Future<void> main(List<String> args) async {
         process.stdout.transform(utf8.decoder).transform(const LineSplitter()),
       );
       final error = process.stderr.transform(utf8.decoder).join();
-      Future<List<String>> until(String prefix) async {
-        final seen = <String>[];
-        while (await lines.moveNext().timeout(const Duration(seconds: 35))) {
-          final line = lines.current;
-          seen.add(line);
-          if (line.startsWith('Watch · $prefix')) return seen;
-        }
-        fail('Watch ended before $prefix. $seen ${await error}');
-      }
+      Future<List<String>> until(String prefix) => _until(lines, error, prefix);
 
       try {
         await until('running');
-        final start = Stopwatch()..start();
-        while (!local('ready').existsSync() && start.elapsed.inSeconds < 25) {
-          await Future<void>.delayed(const Duration(milliseconds: 50));
-        }
-        expect(local('ready').existsSync(), isTrue);
+        await waitForBlockedCheck();
         for (final source in [_broken, _fixed, _broken]) {
           app.writeAsStringSync(source);
         }
@@ -295,6 +364,12 @@ Future<void> main(List<String> args) async {
         local('test/regressions/two.json').deleteSync();
         final removed = await until('inconclusive');
         expect(removed.last, contains('Regression deleted'));
+        local('test/regressions/one.json').deleteSync();
+        final empty = await until('inconclusive');
+        expect(empty.last, contains('Regression deleted'));
+        File(
+          'examples/stale-search.json',
+        ).copySync(local('test/regressions/one.json').path);
         local(
           'test/regressions/one.json',
         ).copySync(local('test/regressions/two.json').path);
@@ -321,4 +396,18 @@ Future<void> main(List<String> args) async {
     skip: Platform.isWindows,
     timeout: const Timeout(Duration(minutes: 2)),
   );
+}
+
+Future<List<String>> _until(
+  StreamIterator<String> lines,
+  Future<String> errors,
+  String prefix,
+) async {
+  final seen = <String>[];
+  while (await lines.moveNext().timeout(const Duration(seconds: 35))) {
+    final line = lines.current;
+    seen.add(line);
+    if (line.startsWith('Watch · $prefix')) return seen;
+  }
+  fail('Watch ended before $prefix. $seen ${await errors}');
 }
