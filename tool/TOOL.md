@@ -1,0 +1,75 @@
+---
+name: throwback
+description: Explore Dart scenarios, replay concrete failures and save regression traces in Dart and Flutter packages.
+---
+
+# Throwback CLI reference
+
+Run `dart run throwback` from the package root with Dart 3.11 or later.
+The CLI launches the project's `tool/throwback.dart`. Inspect that code
+before running it. Traces provide data. They cannot choose the runner.
+See the [skill](../skills/throwback/SKILL.md) for scenario design and
+[registration](../README.md#use-it-in-another-project) for a minimal project.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `explore <scenario>` | Run generated cases and reduce the first violation per category. |
+| `replay <file>` | Run one trace with its registered scenario, version and invariant. |
+| `save <file> --name <case>` | Replay and preview a regression. Add `--apply` to create the file. |
+| `check` | Replay the JSON files directly under `test/regressions/` in filename order. An empty set is inconclusive. |
+
+Try these examples in the Throwback checkout after `dart pub get`. They
+use the guarded search controller and leave the regression suite unchanged.
+
+```sh
+dart run throwback explore search.latest-result --strict --json
+dart run throwback replay examples/stale-search.json --json
+dart run throwback save examples/stale-success.json --name preview-late-success --json
+dart run throwback check --json
+```
+
+## Options
+
+| Option | Scope | Meaning |
+| --- | --- | --- |
+| `--help` or `-h` | All | Show usage without a project entry point. Try `dart run throwback help save`. |
+| `--json` | All | Emit one report on stdout. Keep stderr separate. |
+| `--timeout-ms` | All | Asynchronous timeout per case, default 5000. It cannot stop synchronous loops or cancel external work. |
+| `--strict` | Explore | Require a check in every case and reject partial exploration. |
+| `--max-cases` | Explore | Case limit, default 100. |
+| `--max-shrinks` | Explore | Reduction attempts per category, default 100. Use 0 to skip attempts. |
+| `--name` | Save | Required basename without extension. Start with a letter or digit and use up to 80 ASCII letters, digits, underscores or hyphens. |
+| `--apply` | Save | Create `test/regressions/<case>.json` without overwriting an existing file. |
+
+## Read a report
+
+Check both the process exit code and the JSON fields `schemaVersion`
+(currently 1), `status`, `exitCode` and `message`. Help prints text.
+If the runner fails to start or the report is missing or malformed, stop
+and diagnose the invocation.
+
+| Exit | Meaning |
+| --- | --- |
+| `0` | `passed`, a non-strict `sampled` run, `preview`, `saved` or help. |
+| `1` | `violation`. At least one invariant failed. |
+| `2` | `inconclusive` or a strict run that returned `sampled`. |
+| `64` | Usage or input error, such as a missing entry point, unknown scenario or malformed trace. |
+
+- **Explore** reports `cases`, `checks`, `coverage`, `missingCoverage`,
+  `exhausted`, `violations` and `failures`. A finite run can pass only
+  within its declared cases. Seeded runs always sample. A violation
+  takes precedence over missing coverage.
+- **Failures** include `category`, `step`, `original`, `reduced` and
+  `confirmation`. Each category gets a directory under
+  `.dart_tool/throwback/` with both traces and `report.json`. Replay
+  the reduced trace if `confirmed` in a fresh process. Otherwise try
+  the original. Keep these artifacts local until reviewed.
+- **Replay** reports `scenario`, `scenarioVersion`, `invariant`, `steps`
+  and `checks`. A trace must be a regular file up to 1 MiB with at most
+  4,096 steps. A single replay can cover a subset of required events.
+- **Save** reports `path` and `replayStatus`. A preview or write can
+  succeed even when the replay found a violation.
+- **Check** reports a case count and per-file `results` for a completed
+  run. A malformed file stops the command.

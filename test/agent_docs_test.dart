@@ -1,0 +1,84 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:test/test.dart';
+import 'package:throwback/src/command_runner.dart';
+
+void main() {
+  const skillPath = 'skills/throwback/SKILL.md';
+  const referencePath = 'tool/TOOL.md';
+  final skill = File(skillPath).readAsStringSync();
+  final reference = File(referencePath).readAsStringSync();
+  final runner = ThrowbackCommandRunner(const {});
+  final commands = runner.commands.values.where((command) => !command.hidden);
+
+  test('agents can find the skill and the tool reference', () {
+    for (final path in ['README.md', 'AGENTS.md']) {
+      final doc = File(path).readAsStringSync();
+      expect(doc, contains(']($skillPath)'), reason: path);
+      expect(doc, contains(']($referencePath)'), reason: path);
+    }
+    final metadata = skill.split('---')[1];
+    expect(metadata, contains('name: throwback'));
+    expect(metadata, matches(RegExp(r'description: +\S')));
+    if (!Platform.isWindows) {
+      expect(
+        File('.agents/skills/throwback/SKILL.md').readAsStringSync(),
+        skill,
+      );
+    }
+  });
+
+  test('skill examples use the registered commands and options', () {
+    final examples = RegExp(r'dart run throwback ([^`\n]+)').allMatches(skill);
+    final used = <String>{};
+    for (final example in examples) {
+      final args = runner.argParser.parse(example[1]!.split(' '));
+      used.add(args.command!.name!);
+    }
+    expect(used, containsAll(commands.map((command) => command.name)));
+  });
+
+  test('the tool reference covers visible options and exit codes', () {
+    final parsers = [
+      runner.argParser,
+      for (final command in commands) command.argParser,
+    ];
+    for (final parser in parsers) {
+      for (final option in parser.options.values) {
+        if (!option.hide) expect(reference, contains('`--${option.name}`'));
+      }
+    }
+    for (final code in [0, 1, 2, 64]) {
+      expect(reference, contains('| `$code` |'));
+    }
+  });
+
+  for (final command in commands) {
+    final name = command.name;
+    test('the documented $name example produces a JSON report', () async {
+      final prefix = 'dart run throwback $name ';
+      final line = const LineSplitter()
+          .convert(reference)
+          .singleWhere((line) => line.startsWith(prefix));
+      final args = line.split(' ').skip(1).toList();
+      // Never execute Markdown as shell code or write a regression from a test.
+      expect(args, isNot(contains('--apply')));
+      final result = await Process.run(Platform.resolvedExecutable, args);
+      expect(result.exitCode, 0, reason: '${result.stderr}\n${result.stdout}');
+      final report =
+          jsonDecode(result.stdout as String) as Map<String, Object?>;
+      expect(report['schemaVersion'], 1);
+      expect(report['exitCode'], result.exitCode);
+      expect(report['status'], name == 'save' ? 'preview' : 'passed');
+      if (name == 'explore') {
+        expect(report['strict'], isTrue);
+        expect(report['exhausted'], isTrue);
+        expect(report['checks'], greaterThan(0));
+        expect(report['missingCoverage'], isEmpty);
+      } else if (name == 'save') {
+        expect(report['replayStatus'], 'passed');
+      }
+    });
+  }
+}
