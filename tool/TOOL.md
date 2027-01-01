@@ -98,6 +98,14 @@ Only violations have a `failureIdentity`. Compare its `scenario`,
 number or stack line can still reproduce the same failure. A worker
 crash, timeout or setup exception cannot confirm a reduction.
 
+Each reduced trace starts in its own Dart process. A clean pass means
+`did not reproduce`. A different identity means `different failure`.
+An invalid history, crash or unfinished worker means `inconclusive`.
+In all three cases the suggested command points to the original input.
+That input can also depend on earlier state. Check for shared caches or
+missing setup before saving a regression. The [leaky cache fixture](../test/fixtures/leaky_state.dart)
+exercises all three outcomes.
+
 Each exploration failure's `report` path points to `report.json`. It
 records the Dart version, Flutter version from pub’s package configuration
 and Git HEAD revision, with `null` for unavailable metadata. It includes

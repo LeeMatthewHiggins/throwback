@@ -195,6 +195,37 @@ void main() {
     },
   );
 
+  test(
+    'fresh workers distinguish three ways leaked state can mislead reduction',
+    () async {
+      final report = await cli(
+        ['explore', 'cache'],
+        entry: File('test/fixtures/leaky_state.dart').absolute.path,
+        code: 1,
+      );
+      final rows = (report['failures'] as List<Object?>).cast<_Json>();
+      expect(
+        {for (final row in rows) row['category']: row['confirmation']},
+        {
+          'leaked-pass': 'did not reproduce',
+          'leaked-different': 'different failure',
+          'leaked-invalid': 'inconclusive',
+        },
+      );
+      for (final row in rows) {
+        expect(row['originalSteps'], 2);
+        expect(row['steps'], 1);
+        expect(row['command'], contains(row['original']));
+        expect(row['command'], isNot(contains(row['reduced'])));
+        for (final key in ['original', 'reduced']) {
+          final file = File(p.join(root.path, row[key] as String));
+          final input = jsonDecode(file.readAsStringSync()) as _Json;
+          expect(input['steps'], hasLength(key == 'original' ? 2 : 1));
+        }
+      }
+    },
+  );
+
   test('a worker crash keeps the original and redacts both states', () async {
     final report = await cli(
       ['explore', 'counter'],
