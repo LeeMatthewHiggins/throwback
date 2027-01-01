@@ -32,22 +32,23 @@ dart pub add dev:throwback
 
 ## Using a coding agent
 
-To activate the latest CLI from GitHub and install the
-[Throwback skill](skills/throwback/SKILL.md), paste this in your project
-root. You need Dart and Git. The command works without changing `PATH`.
+Paste this in your project root to activate the CLI from pub.dev and
+install the [Throwback skill](skills/throwback/SKILL.md) for Codex.
+It works without changing your `PATH`.
 
 ```sh
-dart pub global activate --source git https://github.com/LeeMatthewHiggins/throwback.git && dart pub global run throwback install-skill
+dart pub global activate throwback && dart pub global run throwback install-skill
 ```
 
-The [installer](tool/install.sh) writes `.agents/skills/throwback/SKILL.md`
-in the current directory. Append `--global` to install under your home
-directory for all projects. The Throwback checkout already includes
-the skill.
+This writes `.agents/skills/throwback/SKILL.md` in the current directory.
+Append `--global` to install the skill under your home directory for all
+projects. The Throwback checkout already includes the skill.
 
-With the CLI activated, use `throwback install-skill` in another project.
-Running it again leaves an identical copy alone. Review local edits before
-adding `--force` to replace a different file.
+If `throwback` is on your `PATH`, run `throwback install-skill` in another
+project. Repeating the command leaves a matching copy alone. Review any
+local edits before adding `--force` to replace a different file.
+The [shell installer](https://github.com/LeeMatthewHiggins/throwback/blob/main/tool/install.sh)
+runs the same two Dart commands.
 
 See the [CLI reference](tool/TOOL.md) for JSON reports and exit codes.
 For changes to Throwback itself, see [AGENTS.md](AGENTS.md).
