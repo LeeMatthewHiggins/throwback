@@ -33,6 +33,8 @@ jobs:
       - run: dart pub get --enforce-lockfile
       - run: dart format --output=none --set-exit-if-changed lib bin tool examples example/throwback.dart test
       - run: dart analyze --fatal-infos
+      - name: Reject malformed search reports
+        run: bash tool/ci_search_test.sh
       - name: Require all four search cases and a late reply
         id: smoke
         timeout-minutes: 2

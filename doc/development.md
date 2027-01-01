@@ -38,6 +38,8 @@ Every PR runs the ordinary Dart and Flutter tests independently on Linux and
 macOS. Each Dart job replays saved regressions with `dart run throwback check`
 and runs the [search checks](../tool/ci_search.sh). To repeat them locally,
 resolve the locked dependencies above and use Bash and jq.
+Run `bash tool/ci_search_test.sh` to check that both search modes reject
+malformed reports even when the runner exits successfully.
 
 | Command | Expected result | CI step limit |
 | --- | --- | --- |
