@@ -38,6 +38,15 @@ File _write(String path, Trace trace) {
   return file;
 }
 
+/// Check each segment before descending, including the skill directory.
+File skillDestination(String root) {
+  var directory = root;
+  for (final name in ['.agents', 'skills', 'throwback']) {
+    directory = _dir(directory, name, create: true);
+  }
+  return File(p.join(directory, 'SKILL.md'));
+}
+
 Directory artifactDirectory() {
   final base = _dir('.dart_tool', 'throwback', create: true);
   return Directory(base).createTempSync('failure-');

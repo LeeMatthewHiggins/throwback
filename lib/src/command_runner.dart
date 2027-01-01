@@ -4,6 +4,7 @@ import 'package:args/command_runner.dart';
 import '../throwback.dart';
 import 'commands/check_command.dart';
 import 'commands/explore_command.dart';
+import 'commands/install_skill_command.dart';
 import 'commands/replay_command.dart';
 import 'commands/save_command.dart';
 import 'commands/throwback_command.dart';
@@ -24,6 +25,7 @@ final class ThrowbackCommandRunner extends CommandRunner<Report> {
     // Version 0.0.1 also allowed command options before the command.
     ExploreCommand.configure(argParser, hide: true);
     SaveCommand.configure(argParser, hide: true);
+    addCommand(InstallSkillCommand());
     addCommand(ExploreCommand(scenarios));
     addCommand(ReplayCommand(scenarios));
     addCommand(CheckCommand(scenarios));
@@ -32,7 +34,25 @@ final class ThrowbackCommandRunner extends CommandRunner<Report> {
 
   @override
   String get usageFooter =>
-      'Run from a trusted project with a tool/throwback.dart entry point.';
+      'Scenario commands run the current project’s trusted tool/throwback.dart.';
+
+  /// Help and installation never execute code from the current project.
+  bool needsProject(List<String> arguments) {
+    // The parser can consume --help as a missing option's value.
+    final options = arguments.takeWhile((arg) => arg != '--');
+    if (options.contains('--help') || options.contains('-h')) return false;
+    try {
+      final args = parse(arguments);
+      final command = args.command;
+      return command != null &&
+          commands[command.name] is ThrowbackCommand &&
+          !args.flag('help') &&
+          !command.flag('help');
+    } on UsageException {
+      // Let the CLI render the error using its normal text or JSON policy.
+      return false;
+    }
+  }
 
   @override
   ArgResults parse(Iterable<String> args) {

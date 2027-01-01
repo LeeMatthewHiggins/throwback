@@ -71,7 +71,9 @@ void main() {
         final args = example.split(' ').skip(1).toList();
         // Never execute Markdown as shell code or write a regression from a test.
         expect(args, isNot(contains('--apply')));
-        final result = await Process.run(Platform.resolvedExecutable, args);
+        final result = name == 'install-skill'
+            ? await _installInTempProject(args)
+            : await Process.run(Platform.resolvedExecutable, args);
         expect(
           result.exitCode,
           0,
@@ -81,7 +83,12 @@ void main() {
             jsonDecode(result.stdout as String) as Map<String, Object?>;
         expect(report['schemaVersion'], 1);
         expect(report['exitCode'], result.exitCode);
-        expect(report['status'], name == 'save' ? 'preview' : 'passed');
+        final expected = switch (name) {
+          'install-skill' => 'installed',
+          'save' => 'preview',
+          _ => 'passed',
+        };
+        expect(report['status'], expected);
         if (name == 'explore') {
           expect(report['strict'], isTrue);
           expect(report['exhausted'], isTrue);
@@ -93,4 +100,16 @@ void main() {
       }
     });
   }
+}
+
+// Exercise the packaged entry point without writing into the checkout or HOME.
+Future<ProcessResult> _installInTempProject(List<String> args) {
+  final dir = Directory.systemTemp.createTempSync('throwback-docs-');
+  addTearDown(() => dir.deleteSync(recursive: true));
+  return Process.run(
+    Platform.resolvedExecutable,
+    [File('bin/throwback.dart').absolute.path, ...args.skip(2)],
+    workingDirectory: dir.path,
+    environment: {'HOME': dir.path, 'USERPROFILE': dir.path},
+  );
 }

@@ -5,9 +5,11 @@ description: Explore Dart scenarios, replay concrete failures and save regressio
 
 # Throwback CLI reference
 
-Run `dart run throwback` from the package root with Dart 3.11 or later.
-The CLI launches the project's `tool/throwback.dart`. Inspect that code
-before running it. Traces provide data. They cannot choose the runner.
+Use Dart 3.11 or later. Run `dart run throwback` in a project that
+depends on Throwback, or use `throwback` after
+[global activation](../README.md#install). Scenario commands launch the
+project's `tool/throwback.dart`. Inspect that code before running it.
+Help and skill installation work without an entry point.
 See the [skill](../skills/throwback/SKILL.md) for scenario design and
 [registration](../README.md#use-it-in-another-project) for a minimal project.
 
@@ -19,6 +21,15 @@ See the [skill](../skills/throwback/SKILL.md) for scenario design and
 | `replay <file>` | Run one trace with its registered scenario, version and invariant. |
 | `save <file> --name <case>` | Replay and preview a regression. Add `--apply` to create the file. |
 | `check` | Replay the JSON files directly under `test/regressions/` in filename order. An empty set is inconclusive. |
+| `install-skill` | Install the bundled agent skill in `.agents/skills/throwback/SKILL.md` under the current directory. |
+
+In a project that depends on Throwback, install the skill with the
+following command. The Throwback checkout already provides the skill
+through a symlink.
+
+```sh
+dart run throwback install-skill --json
+```
 
 Try these examples in the Throwback checkout after `dart pub get`. They
 use the guarded search controller and leave the regression suite unchanged.
@@ -36,12 +47,14 @@ dart run throwback check --json
 | --- | --- | --- |
 | `--help` or `-h` | All | Show usage without a project entry point. Try `dart run throwback help save`. |
 | `--json` | All | Emit one report on stdout. Keep stderr separate. |
-| `--timeout-ms` | All | Asynchronous timeout per case, default 5000. It cannot stop synchronous loops or cancel external work. |
+| `--timeout-ms` | Scenarios | Asynchronous timeout per case, default 5000. It cannot stop synchronous loops or cancel external work. |
 | `--strict` | Explore | Require a check in every case and reject partial exploration. |
 | `--max-cases` | Explore | Case limit, default 100. |
 | `--max-shrinks` | Explore | Reduction attempts per category, default 100. Use 0 to skip attempts. |
 | `--name` | Save | Required basename without extension. Start with a letter or digit and use up to 80 ASCII letters, digits, underscores or hyphens. |
 | `--apply` | Save | Create `test/regressions/<case>.json` without overwriting an existing file. |
+| `--global` | Install-skill | Use your home directory as the base for `.agents/skills/`. |
+| `--force` | Install-skill | Replace an edited skill file. Symlinks and directories are never replaced. |
 
 ## Read a report
 
@@ -52,11 +65,14 @@ A missing entry point exits 64 with a message on stderr, even with
 
 | Exit | Meaning |
 | --- | --- |
-| `0` | `passed`, a non-strict `sampled` run, `preview`, `saved` or help. |
+| `0` | `passed`, a non-strict `sampled` run, `preview`, `saved`, `installed`, `unchanged` or help. |
 | `1` | `violation`. At least one invariant failed. |
 | `2` | `inconclusive` or a strict run that returned `sampled`. |
 | `64` | Usage or input error, such as an unknown scenario or malformed trace. The JSON status is `inconclusive` when a report is available. |
 
+- **Install-skill** reports the destination `path` and returns
+  `unchanged` if the skill already matches this CLI. A different file
+  requires `--force` and otherwise exits 64.
 - **Explore** reports `cases`, `checks`, `coverage`, `missingCoverage`,
   `exhausted`, `violations` and `failures`. A finite run can pass only
   within its declared cases. Seeded runs always sample. A violation
