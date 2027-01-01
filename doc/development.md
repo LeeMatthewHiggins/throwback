@@ -44,8 +44,8 @@ malformed reports even when the runner exits successfully.
 | Command | Expected result | CI step limit |
 | --- | --- | --- |
 | `bash tool/ci_search.sh smoke` | All four two-request cases pass. Exit 0. | 2 minutes |
-| `bash tool/ci_search.sh broken` | Both stale replies violate the rule and reproduce in new processes. Exit 1. | 2 minutes for both controls |
-| `bash tool/ci_search.sh incomplete` | Two cases miss the required late reply. Exit 2. | Shared with the broken control |
+| `bash tool/ci_search.sh broken` | Both stale replies violate the rule and reproduce in new processes. Exit 1. | 2 minutes |
+| `bash tool/ci_search.sh incomplete` | Two cases miss the required late reply. Exit 2. | 2 minutes |
 | `bash tool/ci_search.sh nightly` | All 1,920 five-request cases pass. Exit 0. | 3 minutes |
 
 At 03:17 UTC daily and on manual runs, the [longer search](../tool/nightly.dart)
@@ -58,18 +58,18 @@ Reduction allows 100 attempts and ten seconds per failure category.
 
 ### Reproduce a CI failure
 
-For seven days after a failed smoke or nightly search, look for the
+For seven days after a failed search or unexpected control result, look for the
 `search-<os>-<attempt>` artifact on the workflow run. Extract it separately
 and copy the `failure-*` directories into `.dart_tool/throwback/` in a fresh
-checkout of that revision. Review the commands in `result.json` before
-running them from the project root.
+checkout of that revision. Read `result.json` for the expected bounds, observed
+counts and validation reason. A missing or malformed report has null counts.
+Run `dart tool/throwback.dart replay <path>` on a saved file, or substitute
+`tool/nightly.dart` or `examples/buggy.dart` for the corresponding search.
 
-CI keeps the synthetic original and only confirmed reductions. When a
-reduction cannot reproduce, the command points to the original. The report
-omits observed application state and diagnostic text. An inconclusive run
-can have a report without a failing trace. A crashed process or cancelled
-job may leave no report. Expected control failures stay on the runner.
-Use synthetic inputs only. Trace values are copied unchanged.
+CI keeps synthetic originals and confirmed reductions after checking their
+paths and contents. It omits arbitrary runner output and observed application
+state. Expected control failures stay on the runner. A cancelled job can
+leave no report.
 
 ## Extend the CLI
 

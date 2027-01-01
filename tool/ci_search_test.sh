@@ -37,3 +37,37 @@ for mode in smoke nightly; do
     fi
   done
 done
+
+GITHUB_OUTPUT="$RUNNER_TEMP/outputs"
+export GITHUB_OUTPUT
+verify_diagnostic() {
+  : > "$GITHUB_OUTPUT"
+  local code=0 dir
+  bash tool/ci_search.sh "$1" > "$RUNNER_TEMP/log" || code=$?
+  test "$code" = 64
+  dir=$(sed -n 's/^evidence=//p' "$GITHUB_OUTPUT")
+  jq -e --arg reason "$2" '
+    .valid == false and .reason == $reason and .expected.cases == 4
+  ' "$dir/result.json" >/dev/null
+  if grep -R -q 'PRIVATE_INPUT' "$dir" "$RUNNER_TEMP/log"; then exit 1; fi
+}
+
+probe=''
+verify_diagnostic smoke 'missing or malformed report'
+probe='PRIVATE_INPUT{'
+verify_diagnostic smoke 'missing or malformed report'
+probe=$(jq -c '.timeoutMs = 2000 | .cases = 3 | .message = "PRIVATE_INPUT"' doc/results/passed.json)
+verify_diagnostic smoke 'invalid search bounds'
+jq -e '.cases == 3' "$(sed -n 's/^evidence=//p' "$GITHUB_OUTPUT")/result.json" >/dev/null
+probe=$(jq -c '.cases = 4' <<<"$probe")
+verify_diagnostic broken 'unexpected control result'
+: > "$GITHUB_OUTPUT"
+bash tool/ci_search.sh smoke >/dev/null
+test ! -s "$GITHUB_OUTPUT"
+
+# Even files in an allowed location must match the synthetic vocabulary.
+jq -se -f tool/synthetic_trace.jq examples/stale-search.json >/dev/null
+if jq '.steps[0].query = "PRIVATE_INPUT"' examples/stale-search.json |
+    jq -se -f tool/synthetic_trace.jq >/dev/null; then
+  exit 1
+fi
