@@ -282,6 +282,28 @@ void main() {
   });
 
   group('shrinking', () {
+    test('a deletion can move underflow to a shorter prefix', () async {
+      const inc = {'op': 'inc'};
+      const dec = {'op': 'dec'};
+      const original = [inc, dec, dec];
+      final scenario = _scenario((run) {
+        var count = 0;
+        for (final step in run.steps) {
+          count += step['op'] == 'inc' ? 1 : -1;
+          run.check(count >= 0, 'underflow');
+        }
+      }, cases: () => [original]);
+      final failure = (await explore(scenario)).violations.single;
+      final reduction = await shrink(scenario, failure);
+      expect(reduction.original.trace.steps, original);
+      expect(reduction.best.trace.steps, [dec]);
+      expect(reduction.best.step, 1);
+      final exact = await replay(scenario, reduction.best.trace);
+      expect(exact.sameFailure(failure), isTrue);
+      final unread = await replay(scenario, scenario.trace([dec, dec]));
+      expect(unread.status, Status.inconclusive);
+    });
+
     test(
       'a throwing simplifier keeps the best case without leaking input',
       () async {

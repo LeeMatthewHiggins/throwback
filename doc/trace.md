@@ -31,7 +31,8 @@ Replay rejects mismatched registrations before running the scenario.
 Invalid actions, missing requests and unread steps are inconclusive.
 Steps count from one. If a violation stops a saved replay early, inspect
 the first unread step and replay the failing prefix separately. During
-exploration only, Throwback keeps the generated prefix up to the violation.
+exploration and shrinking, Throwback keeps the generated prefix up to the
+violation. A shorter candidate must reproduce the same failure identity.
 
 Treat inputs as data. Validate operations and arguments in trusted code.
 Never use a trace value to select a program, command, file path or dynamic
