@@ -77,7 +77,10 @@ void main() {
     expect(result.step, 1);
     expect(result.expected, 'new');
     expect(result.actual, 'old');
-    final direct = _scenario((run) => run.violate('stale'), requireCheck: true);
+    final direct = _scenario((run) {
+      run.steps.single;
+      run.violate('stale');
+    }, requireCheck: true);
     final other = await replay(direct, result.trace);
     expect(result.sameFailure(other), isTrue);
     expect(result.toJson(), isNot(contains('actual')));

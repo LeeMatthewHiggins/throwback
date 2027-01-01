@@ -100,6 +100,17 @@ void main() {
     });
   }
 
+  test('both portable inputs survive a round trip and reject truncation', () {
+    for (final trace in [lateError, lateSuccess]) {
+      final text = trace.encode();
+      expect(Trace.decode(text).toJson(), trace.toJson());
+      expect(
+        () => Trace.decode(text.substring(0, text.length - 1)),
+        throwsFormatException,
+      );
+    }
+  });
+
   group('malformed search histories', () {
     final [a, b, completeB, completeA] = lateSuccess.steps;
     const distinct = 'Each search needs a distinct ID and query';
@@ -121,7 +132,7 @@ void main() {
         ],
         distinct,
       ),
-      ('completion before search', [completeA, a], 'No pending request'),
+      ('completion before search', [completeA], 'No pending request'),
       ('duplicate completion', [b, completeB, completeB], 'No pending request'),
       ('pending request', [a, b, completeB], 'Incomplete search'),
       (
@@ -156,6 +167,7 @@ void main() {
         expect(result.status, Status.inconclusive);
         expect(result.category, isNull);
         expect(result.message, contains(diagnostic));
+        expect(result.step, steps.isEmpty ? isNull : steps.length);
       });
     }
   });

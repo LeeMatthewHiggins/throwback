@@ -107,6 +107,7 @@ Future<Campaign> explore(
       final result = await replay(
         scenario,
         scenario.trace(steps),
+        allowFailurePrefix: true,
         timeout: timeout,
         requireCheck: requireCheck,
       );

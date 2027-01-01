@@ -39,8 +39,8 @@ in a synthetic baseline. It tries `7`, `2.4`, `true`, `[]` and `{}` in
 `fingerprint`, `kind`, `package`, `file`, `symbol` and `message`. The old
 parser validated `fingerprint` and cast the other five fields to strings.
 
-Each case starts and ends with a valid document. Shrinking the first
-failure removes both controls and leaves only [the action that sets
+Each case starts and ends with a valid document. Exploration stops the failing
+case at the mutation. Shrinking removes the first control and leaves only [the action that sets
 `kind` to `7`](../examples/dallow-baseline.json). The runner compares that
 reduction with the checked-in trace and replays the same trace against
 both revisions. Running all 30 cases also checks the other affected fields.

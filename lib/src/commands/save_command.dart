@@ -50,14 +50,6 @@ final class SaveCommand extends ThrowbackCommand {
         'message': 'Cannot save an incomplete replay: ${result.message}',
       };
     }
-    if (result.status == Status.violation &&
-        (result.step ?? 0) < trace.steps.length) {
-      return {
-        'status': 'inconclusive',
-        'message':
-            'Cannot save unconsumed steps after a violation. Replay the failing prefix first.',
-      };
-    }
     final path = saveRegression(name, trace, apply: apply);
     return {
       'status': apply ? 'saved' : 'preview',

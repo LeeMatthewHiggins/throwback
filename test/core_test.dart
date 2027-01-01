@@ -129,6 +129,31 @@ void main() {
       }
     });
 
+    test(
+      'exact replay rejects unread input, exploration keeps the failing prefix',
+      () async {
+        final scenario = _scenario(
+          (run) {
+            run.steps.first;
+            run.violate('underflow');
+          },
+          cases: () => [
+            [_tick, _tick],
+          ],
+        );
+        final result = await replay(scenario, scenario.trace([_tick, _tick]));
+        expect(result.status, Status.inconclusive);
+        expect(result.step, 2);
+        expect(result.message, contains('Unconsumed'));
+        final failure = (await explore(scenario)).violations.single;
+        expect(failure.trace.steps, [_tick]);
+        expect(
+          (await replay(scenario, failure.trace)).sameFailure(failure),
+          isTrue,
+        );
+      },
+    );
+
     test('keeps violation evidence out of the replay trace', () async {
       final scenario = _scenario((run) async {
         for (final step in run.steps) {
@@ -380,7 +405,7 @@ void main() {
 
     test('attempt and time limits keep the last confirmed result', () async {
       final scenario = _scenario((run) {
-        if (run.steps.isNotEmpty) run.violate('underflow');
+        if (run.steps.toList().isNotEmpty) run.violate('underflow');
       });
       final failure = await replay(scenario, scenario.trace([_tick, _tick]));
       final limited = await shrink(scenario, failure, maxAttempts: 2);
