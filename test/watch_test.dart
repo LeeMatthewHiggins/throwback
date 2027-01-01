@@ -91,6 +91,81 @@ Future<void> main(List<String> args) async {
 """);
   }
 
+  Future<List<String>> textOnce(
+    List<String> options,
+    int code, {
+    int maxCases = 4,
+  }) async {
+    final result = await Process.run(Platform.resolvedExecutable, [
+      ...args,
+      '--max-cases',
+      '$maxCases',
+      '--strict',
+      '--once',
+      ...options,
+    ], workingDirectory: root.path);
+    expect(result.exitCode, code, reason: '${result.stderr}\n${result.stdout}');
+    return const LineSplitter().convert(result.stdout as String);
+  }
+
+  test(
+    'watch --once text lists each requested trace before the suite',
+    () async {
+      const path = 'test/regressions/one.json';
+      final lines = await textOnce(['--first', path], 0);
+      expect(lines, [
+        'replay · passed · 1 trace · $path',
+        'check · passed · 2 regressions',
+        'explore · passed · 4 cases · 6 checks · 0 violations',
+        startsWith('Throwback · passed · search.latest-result'),
+      ]);
+      final json = await once(
+        ['--once', '--strict', '--first', path],
+        0,
+        maxCases: 4,
+      );
+      expect(
+        json['message'],
+        'search.latest-result · 4 cases · 6 checks · 0 violations',
+      );
+      expect(json['stages'], hasLength(3));
+    },
+  );
+
+  test('watch --once text omits replay when no trace was requested', () async {
+    final lines = await textOnce([], 0);
+    expect(lines, [
+      'check · passed · 2 regressions',
+      'explore · passed · 4 cases · 6 checks · 0 violations',
+      startsWith('Throwback · passed · search.latest-result'),
+    ]);
+  });
+
+  test(
+    'watch --once text keeps the first violation and final verdict',
+    () async {
+      local('app.dart').writeAsStringSync(_broken);
+      final lines = await textOnce([], 1, maxCases: 2);
+      expect(lines, [
+        'check · violation · 2 regressions',
+        'explore · inconclusive · 2 cases · 2 checks · 0 violations',
+        matches(
+          RegExp(r'^Throwback · violation · first violation in \d+ ms · '),
+        ),
+        startsWith('dart run app.dart replay'),
+      ]);
+    },
+  );
+
+  test('watch --once text distinguishes missing counts from zero', () async {
+    final lines = await textOnce(['--first', 'missing.json'], 2);
+    expect(
+      lines.first,
+      'replay · inconclusive · count unavailable · missing.json',
+    );
+    expect(lines.last, startsWith('Throwback · inconclusive · '));
+  });
+
   test('strict watch accepts a complete cycle', () async {
     final report = await once(['--once', '--strict'], 0, maxCases: 4);
     expect(report['status'], 'passed');

@@ -146,9 +146,47 @@ int _emit(Report report, bool machine, {int? code}) {
   return exit;
 }
 
+String _watchStage(Report row) {
+  final stage = row['stage'];
+  final noun = switch (stage) {
+    'replay' => 'trace',
+    'check' => 'regression',
+    _ => 'case',
+  };
+  return [
+    stage,
+    row['status'],
+    if (row['cases'] case final int cases when cases >= 0)
+      countLabel(cases, noun)
+    else
+      'count unavailable',
+    if (stage == 'replay') row['path'],
+    if (stage == 'explore') ...[
+      if (row['checks'] case final int checks) countLabel(checks, 'check'),
+      if (row['violations'] case final int count)
+        countLabel(count, 'violation'),
+    ],
+  ].join(' · ');
+}
+
+String _textSummary(Report report) {
+  final verdict = "Throwback · ${report['status']} · ${report['message']}";
+  // Only watch --once returns stages. Continuous watch reports as it runs.
+  if (report['stages'] case final List<Report> stages) {
+    return [
+      for (final stage in stages) _watchStage(stage),
+      if (report['status'] == 'passed')
+        "Throwback · passed · ${report['scenario']} · ${report['elapsedMs']} ms"
+      else
+        verdict,
+    ].join('\n');
+  }
+  return verdict;
+}
+
 void _writeText(Report report, int exit) {
   final output = exit == 64 ? stderr.writeln : stdout.writeln;
-  output("Throwback · ${report['status']} · ${report['message']}");
+  output(_textSummary(report));
   if (report['failures'] case final List<Report> failures) {
     for (final row in failures) {
       output("  ${failureSummary(row)} · ${row['invariant']} failed");
