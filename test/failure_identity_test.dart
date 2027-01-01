@@ -32,6 +32,8 @@ Future<ReplayResult> _run(Scenario scenario) => replay(
 Map<String, Object?> _worker(ReplayResult result, int code) => {
   'schemaVersion': 1,
   ...result.toJson(),
+  'path': 'case.json',
+  'traceDigest': result.trace.digest,
   'cases': 1,
   'exitCode': code,
 };
@@ -123,23 +125,31 @@ void main() {
 
   test('a fresh worker must report a consistent matching violation', () async {
     final failure = await _run(_scenario((run) => run.violate('stale-error')));
+    String classify(int code, String output, FailureIdentity? identity) =>
+        classifyReplay(
+          code,
+          output,
+          identity,
+          path: 'case.json',
+          digest: failure.trace.digest,
+        );
     final row = _worker(failure, 1);
     final output = jsonEncode(row);
-    expect(classifyReplay(1, output, _identity), 'confirmed');
+    expect(classify(1, output, _identity), 'confirmed');
     final other = await _run(_scenario((run) => run.violate('stale-success')));
     expect(
-      classifyReplay(1, jsonEncode(_worker(other, 1)), _identity),
+      classify(1, jsonEncode(_worker(other, 1)), _identity),
       'different failure',
     );
     final passed = await _run(_scenario((_) {}));
     expect(
-      classifyReplay(0, jsonEncode(_worker(passed, 0)), _identity),
+      classify(0, jsonEncode(_worker(passed, 0)), _identity),
       'did not reproduce',
     );
 
-    expect(classifyReplay(1, output, null), 'inconclusive');
+    expect(classify(1, output, null), 'inconclusive');
     for (final code in [-9, 0, 2, 255]) {
-      expect(classifyReplay(code, output, _identity), 'inconclusive');
+      expect(classify(code, output, _identity), 'inconclusive');
     }
     for (final invalid in [
       '',
@@ -153,10 +163,13 @@ void main() {
         {'failureIdentity': null},
         {'category': 'stale-success'},
         {'cases': 0},
+        {'path': 'other.json'},
+        {'traceDigest': null},
+        {'traceDigest': 'other'},
       ])
         jsonEncode({...row, ...change}),
     ]) {
-      expect(classifyReplay(1, invalid, _identity), 'inconclusive');
+      expect(classify(1, invalid, _identity), 'inconclusive');
     }
   });
 }
