@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:test/test.dart';
 import 'package:throwback/throwback.dart';
 
-import '../examples/stale_search.dart' show searchScenario;
+import '../examples/stale_search.dart' show controlledSearch, searchScenario;
 
 Trace _load(String name) =>
     Trace.decode(File('examples/$name.json').readAsStringSync());
@@ -11,6 +11,43 @@ Trace _load(String name) =>
 void main() {
   final lateError = _load('stale-search');
   final lateSuccess = _load('stale-success');
+
+  test(
+    'a reused registration isolates both fixtures in either order',
+    () async {
+      final inputs = [lateSuccess, lateError];
+      final originals = inputs.map((trace) => trace.encode()).toList();
+      for (final guard in [false, true]) {
+        final scenario = searchScenario(guard: guard);
+        for (final trace in [...inputs, ...inputs.reversed]) {
+          final result = await replay(scenario, trace);
+          expect(result.status, guard ? Status.passed : Status.violation);
+          expect(
+            result.category,
+            guard ? isNull : 'stale-${trace.steps.last['outcome']}',
+          );
+          expect(result.checks, 2);
+        }
+      }
+      expect(inputs.map((trace) => trace.encode()), originals);
+    },
+  );
+
+  test('unexpected file and socket calls cannot pass or leak data', () async {
+    for (final attempt in <Future<void> Function()>[
+      () async => File('private').readAsString(),
+      () async => Socket.connect('127.0.0.1', 1),
+    ]) {
+      final scenario = Scenario(
+        id: lateError.scenario,
+        invariant: lateError.invariant,
+        run: (run) => controlledSearch(run, attempt),
+      );
+      final result = await replay(scenario, lateError);
+      expect(result.status, Status.inconclusive);
+      expect(result.message, 'Unexpected I/O in controlled search');
+    }
+  });
 
   test(
     'exploration covers both orders and both outcomes exactly once',
