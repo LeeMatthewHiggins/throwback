@@ -154,6 +154,28 @@ void main() {
       },
     );
 
+    test('a cleanup violation preserves the first invalid step', () async {
+      for (final category in ['second', '']) {
+        final scenario = _scenario((run) {
+          run.steps.first;
+          try {
+            run.invalid('Initial problem');
+          } finally {
+            run.violate(category);
+          }
+        });
+        for (final steps in [
+          [_tick],
+          [_tick, _tick],
+        ]) {
+          final result = await replay(scenario, scenario.trace(steps));
+          expect(result.status, Status.inconclusive);
+          expect(result.message, 'Initial problem');
+          expect(result.step, 1);
+        }
+      }
+    });
+
     test('keeps violation evidence out of the replay trace', () async {
       final scenario = _scenario((run) async {
         for (final step in run.steps) {
