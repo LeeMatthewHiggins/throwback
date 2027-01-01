@@ -104,11 +104,11 @@ explore a finite scenario in a single cycle, run the following command.
 dart run throwback watch search.latest-result --first examples/stale-search.json --strict --once --json
 ```
 
-Inspect the ordered `stages` and final status. For interactive use,
-omit `--once --json` to watch edits. Watch prioritizes failed regressions
-and confirmed exploration traces from the previous cycle. It cancels
-outdated runs. A pending, interrupted or sampled cycle cannot verify a
-fix. Keep ordinary CI checks enabled.
+Inspect the ordered `stages` and final status. Omit `--json` for each
+stage’s count and outcome in text. Omit `--once --json` to watch edits.
+Watch prioritizes failed regressions and confirmed exploration traces
+from the previous cycle. It cancels outdated runs. A pending, interrupted
+or sampled cycle cannot verify a fix. Keep ordinary CI checks enabled.
 
 ## Verify the fix and keep a regression
 

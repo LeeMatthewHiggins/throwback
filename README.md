@@ -266,11 +266,14 @@ dart run throwback watch search.latest-result --first examples/stale-search.json
 After an edit, watch reloads the registration and replays your chosen
 trace, failed regressions and confirmed exploration failures from the
 previous cycle. It then checks every saved regression and explores the
-named scenario. The first violation
-shows how long it took to find. Wait for the final verdict before
-trusting a pass. Use Ctrl+C to stop or `--once --json` for one report.
-See the [watch reference](tool/TOOL.md#watch-mode) for file coverage
-and limits.
+named scenario. Wait for the final verdict before trusting a pass.
+Use Ctrl+C to stop.
+
+Add `--once` to see the outcome and count for each requested replay,
+the saved regressions and exploration. The final verdict includes the
+time to the first violation when one occurs. Use `--once --json` for a
+machine-readable report. See the [watch reference](tool/TOOL.md#watch-mode)
+for file coverage and limits.
 
 ## CLI reference
 

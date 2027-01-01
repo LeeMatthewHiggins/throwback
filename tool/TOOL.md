@@ -106,8 +106,13 @@ An edit cancels obsolete work and starts another cycle after 200 ms
 without changes. Restore a deleted required regression or restart
 watch to accept a smaller suite. Ctrl+C interrupts the run.
 
-An edit during `--once` makes the result inconclusive. A stable
-one-cycle report includes ordered `stages`, total `elapsedMs` and
+An edit during `--once` makes the result inconclusive. For a stable cycle,
+text output lists each requested replay path, then `check` and `explore`.
+Each line shows the outcome and count. A missing count appears as
+`count unavailable`. The final verdict shows the time to the first violation
+if a stage failed a rule.
+
+With `--once --json`, the report includes ordered `stages`, total `elapsedMs` and
 `firstFailureMs` when a stage reports a violation. Timing starts at
 the last detected edit (including debounce) or the first cycle’s start,
 and includes child process startup. A stage pass only covers that stage.
