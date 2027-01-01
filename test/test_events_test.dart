@@ -46,20 +46,70 @@ Future<_Json> _marker(int id, {bool broken = false, String? demo}) async {
   };
 }
 
-_Json _report(List<Object?> events, {int exit = 0, int suites = 1}) =>
-    testReport(
-      [
-        '{"type":"start","protocolVersion":"0.1.1"}',
-        '{"type":"allSuites","count":$suites}',
-        for (var i = 0; i < suites; i++) '{"type":"suite","suite":{"id":$i}}',
-        for (final event in events) event is String ? event : jsonEncode(event),
-      ],
-      runner: TestRunner.flutter,
-      runnerExitCode: exit,
-      requiredPaths: ['3.json'],
-    );
+_Json _report(
+  List<Object?> events, {
+  int exit = 0,
+  int suites = 1,
+  TestRunner runner = TestRunner.flutter,
+}) => testReport(
+  [
+    '{"type":"start","protocolVersion":"0.1.1"}',
+    '{"type":"allSuites","count":$suites}',
+    for (var i = 0; i < suites; i++) '{"type":"suite","suite":{"id":$i}}',
+    for (final event in events) event is String ? event : jsonEncode(event),
+  ],
+  runner: runner,
+  runnerExitCode: exit,
+  requiredPaths: ['3.json'],
+);
 
 void main() {
+  for (final runner in TestRunner.values) {
+    test('$runner honors skip notifications even after success', () async {
+      final marker = await _marker(3);
+      final skip = {
+        'type': 'print',
+        'testID': 3,
+        'messageType': 'skip',
+        'message': 'skipped by test',
+      };
+      for (final skipped in [true, false]) {
+        final report = _report([
+          _start(3, 0),
+          marker,
+          skip,
+          {..._end(3), 'skipped': skipped},
+          _done,
+        ], runner: runner);
+        expect(report['status'], 'inconclusive');
+        expect(report['exitCode'], 2);
+        expect(report['results'], isEmpty);
+      }
+      final control = _report([
+        _start(3, 0),
+        marker,
+        _end(3),
+        _done,
+      ], runner: runner);
+      expect(control['status'], 'passed');
+      expect(control['exitCode'], 0);
+    });
+
+    test('$runner keeps a violation from a different test', () async {
+      final report = _report([
+        _start(3, 0),
+        _start(4, 0),
+        {'type': 'print', 'testID': 4, 'messageType': 'skip', 'message': ''},
+        await _marker(3, broken: true),
+        _end(4),
+        _end(3),
+        _done,
+      ], runner: runner);
+      expect(report['status'], 'violation');
+      expect(report['exitCode'], 1);
+    });
+  }
+
   test('Dart test links all saved regressions in one JSON report', () async {
     final run = await Process.run(Platform.resolvedExecutable, [
       'tool/test_report.dart',
