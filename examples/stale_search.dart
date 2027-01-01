@@ -41,6 +41,20 @@ Iterable<List<Step>> searchCases() sync* {
   }
 }
 
+/// Reject accidental file or socket access inside the Dart search demo.
+/// This is a test guard for these APIs, not a sandbox for untrusted code.
+Future<void> controlledSearch(Replay run, Future<void> Function() body) {
+  Never unexpected() => run.invalid('Unexpected I/O in controlled search');
+  return IOOverrides.runZoned(
+    body,
+    createFile: (_) => unexpected(),
+    createDirectory: (_) => unexpected(),
+    socketConnect: (_, _, {sourceAddress, sourcePort = 0, timeout}) =>
+        unexpected(),
+    socketStartConnect: (_, _, {sourceAddress, sourcePort = 0}) => unexpected(),
+  );
+}
+
 Scenario searchScenario({required bool guard, List<String>? views}) => Scenario(
   id: 'search.latest-result',
   invariant: 'latest-success-remains-visible',
@@ -56,7 +70,7 @@ Scenario searchScenario({required bool guard, List<String>? views}) => Scenario(
       yield {...step, 'query': query.substring(query.length - 1)};
     }
   },
-  run: (run) {
+  run: (run) => controlledSearch(run, () {
     final requests = SearchReplay(run);
     final controller = _Search(guard);
     final applied = <String, Future<void>>{};
@@ -70,7 +84,7 @@ Scenario searchScenario({required bool guard, List<String>? views}) => Scenario(
       },
       views: views,
     );
-  },
+  }),
 );
 
 Future<void> _checkSavedTraces(Scenario scenario, Status expected) async {

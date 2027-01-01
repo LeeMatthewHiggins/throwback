@@ -37,3 +37,16 @@ Treat inputs as data. Validate operations and arguments in trusted code.
 Never use a trace value to select a program, command, file path or dynamic
 import. The CLI takes the input path from the caller. A scenario runs with
 your own permissions, so review the registration before running it.
+
+## Isolate the search controller
+
+Run `dart test test/search_test.dart test/core_test.dart` with the Dart SDK.
+The same registration replays both files in both orders. Each invocation
+creates a controller, fake service and pending-request table, then waits for
+the controller to apply each response. A leftover request, a mismatched
+registration or a timeout makes replay inconclusive.
+
+The Dart demo intercepts file and directory construction and outgoing
+`Socket.connect` and `Socket.startConnect` calls using `IOOverrides`.
+An accidental call fails the run without printing its arguments. This
+guard is local to the demo. Other scenarios must control their own I/O.
