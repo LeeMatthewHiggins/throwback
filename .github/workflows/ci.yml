@@ -33,6 +33,46 @@ jobs:
       - run: dart pub get --enforce-lockfile
       - run: dart format --output=none --set-exit-if-changed lib bin tool examples example/throwback.dart test
       - run: dart analyze --fatal-infos
+      - name: Require all four search cases and a late reply
+        id: smoke
+        timeout-minutes: 2
+        run: bash tool/ci_search.sh smoke
+      - name: Explore five overlapping searches
+        id: nightly
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        timeout-minutes: 3
+        run: bash tool/ci_search.sh nightly
+      - name: Keep only synthetic search evidence
+        if: failure() && (steps.smoke.outputs.evidence != '' || steps.nightly.outputs.evidence != '')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: search-${{ matrix.os }}-${{ github.run_attempt }}
+          path: ${{ steps.smoke.outputs.evidence || steps.nightly.outputs.evidence }}
+          retention-days: 7
+          if-no-files-found: error
+      - name: Check the broken and incomplete controls
+        timeout-minutes: 2
+        shell: bash
+        run: |
+          broken=0
+          incomplete=0
+          bash tool/ci_search.sh broken || broken=$?
+          bash tool/ci_search.sh incomplete || incomplete=$?
+          test "$broken" = 1
+          test "$incomplete" = 2
+          jq -se '
+            any(.[]; .status == "violation" and .violations == 2 and
+              ([.failures[].category] | sort) == ["stale-error", "stale-success"] and
+              all(.failures[]; .confirmation == "confirmed")) and
+            any(.[]; .status == "inconclusive" and .missingCoverage == ["late-reply"])
+          ' "$RUNNER_TEMP"/throwback-evidence-*/result.json
+          cases=("$RUNNER_TEMP"/throwback-evidence-*/failure-*)
+          test "${#cases[@]}" = 2
+          for folder in "${cases[@]}"; do
+            test -s "$folder/original.json"
+            dart tool/throwback.dart replay "$folder/reduced.json"
+          done
+      - run: dart run throwback check
       - name: Check Dallow warnings and README badge
         if: matrix.os == 'ubuntu-latest'
         run: |
@@ -55,8 +95,6 @@ jobs:
           dart pub global run throwback install-skill
           cmp .agents/skills/throwback/SKILL.md "$GITHUB_WORKSPACE/skills/throwback/SKILL.md"
           dart pub global run throwback install-skill
-      - name: Require all checked search cases and a late reply
-        run: dart run throwback explore search.latest-result --strict
       - run: dart run example/throwback.dart
       - run: dart pub publish --dry-run
         if: matrix.os == 'ubuntu-latest'
