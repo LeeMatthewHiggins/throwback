@@ -62,5 +62,17 @@
       "expectedCategory": "stale-success"
     }
   ],
-  "exitCode": 0
+  "exitCode": 0,
+  "verifiedWidgetTests": [
+    "guarded, order BA, A returns error",
+    "buggy, order BA, A returns error",
+    "guarded, order BA, A returns success",
+    "buggy, order BA, A returns success",
+    "guarded, order AB, A returns error",
+    "buggy, order AB, A returns error",
+    "guarded, order AB, A returns success",
+    "buggy, order AB, A returns success",
+    "an empty search trace is inconclusive",
+    "a completion without a request is inconclusive"
+  ]
 }

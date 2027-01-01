@@ -28,6 +28,10 @@ If `very_good` is on your PATH, you can use it in place of
 `flutter test --no-pub` directly on macOS. Scheduled and manual runs
 repeat the search tests with ten shuffled seeds on both platforms.
 
+Both Flutter jobs also [verify the ten search tests](results.md#test-events).
+After resolving both packages, run `dart tool/test_report.dart flutter` from
+the repository root to reproduce this check.
+
 ## Search checks in CI
 
 Every PR runs the ordinary Dart and Flutter tests independently on Linux and

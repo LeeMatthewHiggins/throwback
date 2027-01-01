@@ -135,6 +135,11 @@ jobs:
           dart pub global run very_good_cli:very_good test --no-optimization
       - run: flutter test --no-pub
         if: matrix.os == 'macos-latest'
+      - name: Verify both response orders and all widget controls
+        working-directory: .
+        run: |
+          dart pub get --enforce-lockfile
+          dart tool/test_report.dart flutter
       - name: Repeat the widget cases in ten fresh processes
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         shell: bash

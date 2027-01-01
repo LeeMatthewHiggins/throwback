@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:throwback/cli.dart' show regressionFiles;
 import 'package:throwback/test_events.dart';
 
+import 'widget_report.dart';
+
 /// Run one of this checkout's dedicated suites. Keep process diagnostics and
 /// unrelated prints out of the report.
 Future<void> main(List<String> args) async {
@@ -16,12 +18,6 @@ Future<void> main(List<String> args) async {
     return;
   }
   final flutter = runner == TestRunner.flutter;
-  final paths = flutter
-      ? [
-          '../../examples/stale-search.json',
-          '../../examples/stale-success.json',
-        ]
-      : regressionFiles();
   ProcessResult? process;
   try {
     process = await Process.run(
@@ -37,12 +33,16 @@ Future<void> main(List<String> args) async {
   } on ProcessException {
     // Missing runner. A missing stream must never count as a pass.
   }
-  final report = testReport(
-    const LineSplitter().convert(process?.stdout as String? ?? ''),
-    runner: runner,
-    runnerExitCode: process?.exitCode ?? -1,
-    requiredPaths: paths,
-  );
+  final lines = const LineSplitter().convert(process?.stdout as String? ?? '');
+  final code = process?.exitCode ?? -1;
+  final report = flutter
+      ? widgetReport(lines, code)
+      : testReport(
+          lines,
+          runner: runner,
+          runnerExitCode: code,
+          requiredPaths: regressionFiles(),
+        );
   stdout.writeln(jsonEncode(report));
   exitCode = report['exitCode'] as int;
 }
