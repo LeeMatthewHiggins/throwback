@@ -186,7 +186,22 @@ Future<void> main(List<String> args) async {
 }
 ```
 
-Run `dart run throwback explore counter`. The reduced trace should contain only `decrement`. Guard the decrement with `if (value > 0)` and replay the same file. Adapt the [test registration](test/regression_test.dart) to run saved traces in your ordinary test suite. For async operations, see how the [search example](examples/stale_search.dart) uses a [fake service](examples/search_replay.dart) to complete requests in trace order.
+Run `dart run throwback explore counter`. The reduced trace should contain only `decrement`. Guard the decrement with `if (value > 0)` and replay the same file. For async operations, see how the [search example](examples/stale_search.dart) uses a [fake service](examples/search_replay.dart) to complete requests in trace order.
+
+### Add a test in a Dart package
+
+If your test suite already [loads saved traces](test/regression_test.dart), save just the JSON as above. Otherwise, add `dev:test` to the project and use `--dart-test` to create a test alongside the fixture. Replace `case.json` with the trace you reviewed.
+
+```sh
+dart pub add dev:test
+dart run throwback save case.json --name counter_underflow --dart-test
+dart run throwback save case.json --name counter_underflow --dart-test --apply
+dart test test/regressions/counter_underflow_test.dart
+```
+
+Preview shows both paths and the proposed test. Review the original inputs locally. Stop here to cancel. With `--apply`, Throwback creates both files and refuses to overwrite either. Commit them together. The test replays only this case through the same project runner, so it can fail before the fix and pass afterward. [See the clean-package test](test/save_test.dart).
+
+To remove the case, delete both files. To replace it, preview and save under a new name, verify the new test and remove the old pair. For Flutter UI behavior, use the JSON directly in a [widget test](example/flutter/README.md).
 
 ## Choose an example
 
@@ -216,7 +231,7 @@ Run `dart run throwback --help` to list commands. Use `dart run throwback explor
 | `install-skill [--global] [--force]` | Install the bundled agent skill without running project code. |
 | `explore <scenario> [--strict]` | Run the supplied cases or seeded draws and reduce the first violation of each category. |
 | `replay <file>` | Replay the saved steps using the registered scenario. |
-| `save <file> --name <case>` | Replay and preview a regression. Add `--apply` to write it. |
+| `save <file> --name <case> [--dart-test]` | Preview a fixture and optional Dart test. Add `--apply` to write them. |
 | `check` | Replay JSON files directly under `test/regressions/` in filename order. An empty set is inconclusive. A malformed file stops the command. |
 
 Use `--runner` with a trusted, project-relative `.dart` file for a different registration. Quote paths containing spaces, for example `dart run throwback --runner 'tool/other search.dart' replay 'cases/late reply.json'`. Pass a literal filename starting with a dash after `--`. Replay uses the trace’s concrete steps. Trace data cannot select scripts or commands.

@@ -19,7 +19,7 @@ See the [skill](../skills/throwback/SKILL.md) for scenario design and
 | --- | --- |
 | `explore <scenario>` | Run generated cases and reduce the first violation per category. |
 | `replay <file>` | Run one trace with its registered scenario, version and invariant. |
-| `save <file> --name <case>` | Replay and preview a regression. Add `--apply` to create the file. |
+| `save <file> --name <case> [--dart-test]` | Preview a fixture and optional test. Add `--apply` to write the files. |
 | `check` | Replay the JSON files directly under `test/regressions/` in filename order. An empty set is inconclusive. |
 | `install-skill` | Install the bundled agent skill in `.agents/skills/throwback/SKILL.md` under the current directory. |
 
@@ -37,7 +37,7 @@ use the guarded search controller and leave the regression suite unchanged.
 ```sh
 dart run throwback explore search.latest-result --runner tool/throwback.dart --max-cases 4 --max-shrinks 50 --timeout-ms 5000 --strict --json
 dart run throwback replay examples/stale-search.json --json
-dart run throwback save examples/stale-success.json --name preview-late-success --json
+dart run throwback save examples/stale-success.json --name preview-late-success --dart-test --json
 dart run throwback check --json
 ```
 
@@ -65,7 +65,8 @@ For the same traces under the standard test runners, use
 | `--max-cases` | Explore | Case limit, default 100. |
 | `--max-shrinks` | Explore | Reduction attempts per category, default 100. Use 0 to skip attempts. |
 | `--name` | Save | Required basename without extension. Start with a letter or digit and use up to 80 ASCII letters, digits, underscores or hyphens. |
-| `--apply` | Save | Create `test/regressions/<case>.json` without overwriting an existing file. |
+| `--dart-test` | Save | Include `test/regressions/<case>_test.dart` for `dart test`. Requires `package:test` and a project-local Dart runner. |
+| `--apply` | Save | Write `test/regressions/<case>.json` and any requested test. Refuse existing destinations. |
 | `--global` | Install-skill | Use your home directory as the base for `.agents/skills/`. |
 | `--force` | Install-skill | Replace an edited skill file. Symlinks and directories are never replaced. |
 
@@ -104,8 +105,11 @@ malformed reports as incomplete.
 - **Replay** reports `scenario`, `scenarioVersion`, `invariant`, `steps`
   and `checks`. A trace must be a regular file up to 1 MiB with at most
   4,096 steps. A single replay can cover a subset of required events.
-- **Save** reports `path` and `replayStatus`. A preview or write can
-  succeed even when the replay found a violation.
+- **Save** reports `path`, `steps` and `replayStatus`. With `--dart-test`
+  it also returns `testPath` and, on preview, `testSource`. The test replays
+  one trace with the same project runner and timeout. Review inputs in the
+  source file and omit `--apply` to cancel. A preview or write can succeed
+  even when the replay found a violation.
 - **Check** reports a case count and per-file `results` for a completed
   run. A malformed file stops the command.
 

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
+import 'regression_test_source.dart';
 import 'trace.dart';
 
 /// Resolve the operator's choice before launching a Dart process. An absolute
@@ -85,20 +86,50 @@ File writeTrace(Directory dir, String file, Trace trace) =>
     _write(p.join(dir.path, file), trace);
 
 /// Preview by default. Never derive paths from the contents of a trace.
-String saveRegression(String name, Trace trace, {required bool apply}) {
+({String path, String? testPath, String? testSource}) saveRegression(
+  String name,
+  Trace trace, {
+  required bool apply,
+  required bool dartTest,
+  required Duration timeout,
+}) {
   if (!RegExp(r'^[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}$').hasMatch(name)) {
     throw const FormatException(
       'Use a short name with letters, digits, underscores or hyphens',
     );
   }
+  final source = dartTest ? regressionTestSource(name, timeout) : null;
   final root = _dir('test', 'regressions', create: apply);
   final path = p.join(root, '$name.json');
-  if (FileSystemEntity.typeSync(path, followLinks: false) !=
-      FileSystemEntityType.notFound) {
-    throw const FormatException('A regression with this name already exists');
+  final testPath = dartTest ? p.join(root, '${name}_test.dart') : null;
+  final files = {path: trace.encode(), if (testPath != null) testPath: source!};
+  for (final file in files.keys) {
+    if (FileSystemEntity.typeSync(file, followLinks: false) !=
+        FileSystemEntityType.notFound) {
+      throw const FormatException('A regression with this name already exists');
+    }
   }
-  if (apply) _write(path, trace);
-  return path;
+  if (apply) _writeRegression(files);
+  return (path: path, testPath: testPath, testSource: source);
+}
+
+// Reserve both names exclusively before writing either one. Only remove
+// files created by this invocation if an I/O error interrupts the pair.
+void _writeRegression(Map<String, String> files) {
+  final created = <File>[];
+  try {
+    for (final path in files.keys) {
+      created.add(File(path)..createSync(exclusive: true));
+    }
+    for (final file in created) {
+      file.writeAsStringSync(files[file.path]!, flush: true);
+    }
+  } on FileSystemException {
+    for (final file in created) {
+      if (file.existsSync()) file.deleteSync();
+    }
+    rethrow;
+  }
 }
 
 List<String> regressionFiles() {

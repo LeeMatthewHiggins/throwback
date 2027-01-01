@@ -98,8 +98,11 @@ values. Trace inputs are always saved in full.
 3. For a lasting regression, review the trace for sensitive data. Preview
    `dart run throwback save examples/stale-search.json --name late-reply --json`
    with your trace and a fresh name. Check `replayStatus` is `passed` for
-   the fix and inspect the destination. Repeat with `--apply` to write it.
-   A successful save alone does not establish a fix.
+   the fix and inspect the destination. In a Dart package with `package:test`
+   and no existing trace loader, include `--dart-test` to preview a test
+   alongside the fixture. Review `testPath` and `testSource`. Repeat the
+   chosen command with `--apply` to write the files. A successful save
+   alone does not establish a fix.
 4. Run `dart run throwback check --json` and the relevant Dart or Flutter
    tests. Make sure CI runs `check` or
    [loads the saved traces](https://github.com/LeeMatthewHiggins/throwback/blob/main/test/regression_test.dart).
