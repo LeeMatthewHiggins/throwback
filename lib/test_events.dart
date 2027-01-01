@@ -70,6 +70,7 @@ final class _Test {
   final int suiteID;
   _Json? record;
   bool finished = false;
+  bool skipNotified = false;
 }
 
 final class _Events {
@@ -140,6 +141,10 @@ final class _Events {
   }
 
   void _message(_Json event) {
+    if (event['messageType'] == 'skip') {
+      _active(event).skipNotified = true;
+      return;
+    }
     final message = event['message'];
     if (message is! String || !message.startsWith(_prefix)) return;
     final test = _active(event);
@@ -193,7 +198,8 @@ final class _Events {
   void _finish(_Json event) {
     final test = _active(event)..finished = true;
     if (event['result'] != 'success') _error = true;
-    if (event['skipped'] != false ||
+    if (test.skipNotified ||
+        event['skipped'] != false ||
         event['retried'] == true ||
         event['result'] == 'error' ||
         (event['hidden'] != false && test.record != null)) {
