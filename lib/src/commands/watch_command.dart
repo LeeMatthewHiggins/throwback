@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import '../child.dart';
 import '../files.dart';
 import '../watch_loop.dart';
+import '../watch_report.dart';
 import 'explore_command.dart';
 import 'throwback_command.dart';
 
@@ -40,6 +41,7 @@ final class WatchCommand extends ThrowbackCommand {
   final _required = <String>{};
   final _entry = p.relative(Platform.script.toFilePath());
   late final _strict = optionsFor('strict').flag('strict');
+  late final _maxCases = readInt(optionsFor('max-cases'), 'max-cases');
   late final List<String> _explore;
 
   Set<String> get _priority => {
@@ -53,7 +55,6 @@ final class WatchCommand extends ThrowbackCommand {
     if (!once && globalResults!.flag('json')) {
       usageException('Choose --once to emit one JSON report.');
     }
-    final cases = readInt(optionsFor('max-cases'), 'max-cases');
     final attempts = readInt(
       optionsFor('max-shrinks'),
       'max-shrinks',
@@ -62,7 +63,7 @@ final class WatchCommand extends ThrowbackCommand {
     _explore = [
       'explore',
       '--max-cases',
-      '$cases',
+      '$_maxCases',
       '--max-shrinks',
       '$attempts',
       if (_strict) '--strict',
@@ -160,10 +161,15 @@ final class WatchCommand extends ThrowbackCommand {
       );
       final Object? data = jsonDecode(utf8.decode(output.takeBytes()));
       final result = _checked(code, data);
-      if (args.first == 'replay' && result['status'] != 'inconclusive') {
-        return _validateReplay(args.last, result);
+      if (result['status'] == 'inconclusive' &&
+          !result.containsKey('results')) {
+        return result;
       }
-      return _validateStage(args.first, result);
+      return switch (args.first) {
+        'replay' => _validateReplay(args.last, result),
+        'check' => _validateSaved(result),
+        _ => _validateExploration(result),
+      };
     } on FormatException {
       return _incomplete('Check the registration and runner output');
     } on FileSystemException {
@@ -174,44 +180,31 @@ final class WatchCommand extends ThrowbackCommand {
   }
 
   Report _validateReplay(String path, Report result) {
-    if (result['cases'] != 1 || result['path'] != path) {
+    if (result['status'] == 'sampled' ||
+        result['cases'] is! int ||
+        result['cases'] != 1 ||
+        result['path'] != path) {
       return _incomplete('Replay did not match the requested trace');
     }
-    return _validateSaved('replay', result);
+    return result;
   }
 
-  Report _validateStage(String stage, Report result) {
-    if (result['status'] == 'inconclusive') return result;
-    if (result['cases'] is! int || result['cases'] == 0) {
-      return _incomplete('Missing case count');
+  Report _validateExploration(Report result) {
+    if (result['scenario'] != argResults!.rest.single ||
+        result['strict'] != _strict ||
+        !consistentExploration(result, maxCases: _maxCases, strict: _strict)) {
+      return _incomplete('Inconsistent exploration results');
     }
-    if (stage == 'explore') {
-      if (result['scenario'] != argResults!.rest.single ||
-          result['strict'] != _strict ||
-          (result['status'] == 'passed' && result['exhausted'] != true)) {
-        return _incomplete('Exploration did not match the request');
-      }
-      return result;
-    }
-    return _validateSaved(stage, result);
+    return result;
   }
 
-  Report _validateSaved(String stage, Report result) {
-    if (result['status'] == 'sampled') return _incomplete('Incomplete replay');
-    if (stage == 'check') {
-      if (result['results'] case final List<Object?> rows) {
-        final paths = rows
-            .whereType<Report>()
-            .map((row) => row['path'])
-            .toSet();
-        if (paths.length != result['cases'] || !paths.containsAll(_required)) {
-          return _incomplete(
-            'Regression deleted. Restore it or restart watch.',
-          );
-        }
-      } else {
-        return _incomplete('Missing regression results');
-      }
+  Report _validateSaved(Report result) {
+    final files = regressionFiles().toSet();
+    if (!files.containsAll(_required)) {
+      return _incomplete('Regression deleted. Restore it or restart watch.');
+    }
+    if (!consistentRegressions(result, files)) {
+      return _incomplete('Inconsistent regression results');
     }
     return result;
   }
