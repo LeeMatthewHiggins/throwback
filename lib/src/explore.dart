@@ -232,6 +232,7 @@ Future<Reduction> shrink(
     final result = await replay(
       scenario,
       candidate,
+      allowFailurePrefix: true,
       timeout: _candidateTimeout(timeout, remaining),
     );
     if (timer.elapsed >= budget) return finish('time limit');

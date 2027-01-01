@@ -251,7 +251,7 @@ String? _registrationError(Scenario scenario, Trace trace) {
 }
 
 /// Run an exact case. [requireCheck] can add to a scenario's requirements.
-/// Exploration can use [allowFailurePrefix] to keep just the generated
+/// Exploration and shrinking can use [allowFailurePrefix] to keep generated
 /// actions up to a failure. Leave this off when replaying a saved trace.
 /// A single replay need not cover every declared event.
 /// A zero timeout delegates timing to the test harness.
