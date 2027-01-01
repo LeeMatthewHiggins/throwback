@@ -45,7 +45,11 @@ List<Step> _copy(List<Object?> source) {
     if (step is! Step || !_identifier(step['op'])) {
       throw FormatException('Step ${index + 1} needs an op');
     }
-    steps.add(_freeze(step, 0)! as Step);
+    try {
+      steps.add(_freeze(step, 0)! as Step);
+    } on FormatException catch (error) {
+      throw FormatException('Step ${index + 1}: ${error.message}');
+    }
   }
   return List.unmodifiable(steps);
 }

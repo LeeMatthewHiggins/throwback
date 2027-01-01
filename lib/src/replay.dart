@@ -66,7 +66,8 @@ final class ReplayResult {
     this.step,
     this.expected,
     this.actual,
-  }) : trace = run._trace,
+    Trace? failingPrefix,
+  }) : trace = failingPrefix ?? run._trace,
        checks = run._checks,
        coverage = Set.unmodifiable(run._coverage);
 
@@ -109,12 +110,17 @@ final class _Stop implements Exception {
 /// Consume the step stream once. Call [invalid] for impossible histories, and
 /// [violate] only for a property failure on a valid execution.
 final class Replay {
-  Replay._(this._trace, Scenario scenario, bool requireCheck)
-    : _requireCheck = scenario.requireCheck || requireCheck,
+  Replay._(
+    this._trace,
+    Scenario scenario,
+    bool requireCheck,
+    this._allowFailurePrefix,
+  ) : _requireCheck = scenario.requireCheck || requireCheck,
       _declared = Set.unmodifiable(scenario.requiredCoverage);
 
   final Trace _trace;
   final bool _requireCheck;
+  final bool _allowFailurePrefix;
   final Set<String> _declared;
   final _coverage = <String>{};
   int _checks = 0;
@@ -160,10 +166,17 @@ final class Replay {
 
   Never violate(String category, {Object? expected, Object? actual}) {
     if (category.trim().isEmpty) invalid('A failure category is required');
+    if (_consumed < _trace.steps.length && !_allowFailurePrefix) {
+      _stopped = _unconsumed();
+      throw const _Stop();
+    }
     _stopped ??= ReplayResult._(
       this,
       Status.violation,
       'Invariant violated',
+      failingPrefix: _consumed == _trace.steps.length
+          ? null
+          : _trace.withSteps(_trace.steps.take(_consumed).toList()),
       category: category,
       step: _step,
       expected: expected,
@@ -175,10 +188,17 @@ final class Replay {
   ReplayResult _incomplete(String why) =>
       ReplayResult._(this, Status.inconclusive, why, step: _step);
 
+  ReplayResult _unconsumed() => ReplayResult._(
+    this,
+    Status.inconclusive,
+    'Unconsumed steps',
+    step: _consumed + 1,
+  );
+
   ReplayResult get _result {
     if (_stopped != null) return _stopped!;
     if (_consumed != _trace.steps.length) {
-      return _incomplete('Unconsumed steps after step $_consumed');
+      return _unconsumed();
     }
     if (_requireCheck && _checks == 0) {
       return _incomplete('No invariant check was performed');
@@ -198,6 +218,8 @@ String? _registrationError(Scenario scenario, Trace trace) {
 }
 
 /// Run an exact case. [requireCheck] can add to a scenario's requirements.
+/// Exploration can use [allowFailurePrefix] to keep just the generated
+/// actions up to a failure. Leave this off when replaying a saved trace.
 /// A single replay need not cover every declared event.
 /// A zero timeout delegates timing to the test harness.
 /// A timeout cannot stop synchronous code or cancel external work.
@@ -206,8 +228,9 @@ Future<ReplayResult> replay(
   Trace trace, {
   Duration timeout = defaultTimeout,
   bool requireCheck = false,
+  bool allowFailurePrefix = false,
 }) async {
-  final run = Replay._(trace, scenario, requireCheck);
+  final run = Replay._(trace, scenario, requireCheck, allowFailurePrefix);
   final error = _registrationError(scenario, trace);
   if (error != null) return run._incomplete(error);
   if (timeout.isNegative) throw ArgumentError.value(timeout, 'timeout');

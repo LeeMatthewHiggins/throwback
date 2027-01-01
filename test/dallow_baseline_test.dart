@@ -25,8 +25,11 @@ void main() {
       final entry = entries.single! as Map<String, Object?>;
       return entry['kind'] is int ? 'TypeError' : 'accepted';
     });
-    final steps = scenario.cases!().firstWhere((s) => s[1]['field'] == 'kind');
-    final failure = await replay(scenario, scenario.trace(steps));
+    final campaign = await explore(scenario);
+    final failure = campaign.violations.singleWhere(
+      (result) => result.actual == 'TypeError',
+    );
+    expect(failure.trace.steps, hasLength(2));
     final reduction = await shrink(scenario, failure);
     expect(reduction.best.trace.toJson(), saved.toJson());
     expect(reduction.best.actual, 'TypeError');
