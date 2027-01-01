@@ -48,6 +48,14 @@ It lists the two intentionally broken examples under `demonstrations`.
 They cannot satisfy required cases. A different failure category still
 exits 1. Failing to reproduce a declared demo violation exits 2.
 
+The [widget check](../tool/widget_report.dart) requires ten visible tests
+exactly once each. It checks both response orders for both implementations
+and both outcomes, plus the empty trace and the completion without a request.
+It matches each saved replay to its test by ID, path and expected category.
+The reversed orders and invalid histories need no replay marker.
+A pass lists all ten names in `verifiedWidgetTests`. Keep the expected names
+in sync when renaming widget tests.
+
 To adapt this to a dedicated suite, import `package:throwback/test_events.dart`.
 Call `recordReplay(result, path: path)` once per test after replay and before
 the normal assertion. Use stable, synthetic IDs and paths. Pass
