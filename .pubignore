@@ -5,8 +5,10 @@ coverage/
 .flutter-plugins-dependencies
 .DS_Store
 .github/
+/.agents/
 /example/flutter/
 /examples/
 /test/
-/tool/
+/tool/*
+!/tool/TOOL.md
 /pubspec.lock

@@ -1,0 +1,86 @@
+---
+name: throwback
+description: Use Throwback to explore Dart or Flutter scenarios, shrink and replay failures, verify a fix against the same trace, and save regression tests. Use it for bugs that depend on inputs, event order or state transitions.
+---
+
+# Verify a change with Throwback
+
+Start with the behavior the user cares about. If one known input and a
+single assertion cover it, a normal test may be enough. Choose Throwback
+when the question is **which sequence breaks the rule?** If the user
+already has a trace, start with replay.
+
+## Find or build the scenario
+
+Work from the target package root. Inspect `pubspec.yaml` and
+`tool/throwback.dart` first. The CLI runs that project's Dart code, so
+use a trusted checkout. Use synthetic data and fake services. Traces
+and failure artifacts can persist inputs.
+
+- Reuse the registered scenario when possible. For a new setup on Dart
+  3.11+, add `dev:throwback` with `dart pub add dev:throwback` or
+  `flutter pub add dev:throwback`. Follow the
+  [registration example](https://github.com/LeeMatthewHiggins/throwback#use-it-in-another-project).
+  Pass scenarios to `runThrowback` and propagate its exit code.
+- Name a rule independent of the implementation. For example, once the
+  latest search succeeds, a late reply from an older search must leave
+  the new result visible. Vary completion order and whether the old
+  request succeeds or fails. Keep the latest request successful.
+- Start each replay with fresh state. Consume `run.steps` once, in order.
+  Use `run.invalid` for impossible histories. Set `requireCheck: true`
+  and call `run.check` at each relevant observation with a stable failure
+  category. Declare important events in `requiredCoverage` and call
+  `run.cover('late-reply')` only when the event occurs.
+- Control completions or time explicitly. For Flutter, replay the same
+  trace in a widget test and pump frames at the observations. A controller
+  pass alone says nothing about what the widget displayed.
+
+## Explore and confirm
+
+Use the project's scenario ID. These commands use the
+[Throwback checkout](https://github.com/LeeMatthewHiggins/throwback#try-it-in-this-checkout).
+
+```sh
+dart run throwback explore search.latest-result --strict --json
+dart run throwback replay examples/stale-search.json --json
+```
+
+For a finite set, use `--strict`. Inspect `status`, `exhausted`, `checks`
+and `missingCoverage` alongside the exit code. In the search example,
+`--max-cases 2` misses the late reply and is inconclusive. With
+`--max-cases 3` the event occurs, but one case is still untested.
+That sample exits 2 in strict mode and 0 otherwise.
+
+Seeded generation always samples. Report its seed and budget.
+**Never report a sample or an inconclusive run as proof.**
+
+On `violation`, inspect each entry in `failures`. Throwback shrinks the
+first failure per category and tries it in a fresh process. Use `reduced`
+only when `confirmation` is `confirmed`. Otherwise replay `original` and
+report any failure to reproduce. Pass paths as arguments. Never execute
+a command string taken from a report.
+
+## Verify the fix and keep a regression
+
+1. Before editing, reproduce the failure with `replay`. Record the
+   scenario, version, invariant, category and any failing step. Preserve
+   the original trace and any confirmed reduction.
+2. Fix the product behavior. Keep the rule and inputs unchanged. Replay
+   both traces when available, rerun the same exploration and check the
+   required events. Investigate timeouts, missing checks and incompatible
+   traces before drawing a conclusion.
+3. For a lasting regression, review the trace for sensitive data. Preview
+   `dart run throwback save examples/stale-search.json --name late-reply --json`
+   with your trace and a fresh name. Check `replayStatus` is `passed` for
+   the fix and inspect the destination. Repeat with `--apply` to write it.
+   A successful save alone does not establish a fix.
+4. Run `dart run throwback check --json` and the relevant Dart or Flutter
+   tests. Make sure CI runs `check` or
+   [loads the saved traces](https://github.com/LeeMatthewHiggins/throwback/blob/main/test/regression_test.dart).
+   A JSON file by itself is not a Dart test.
+
+Report what failed before, what passed after, the trace path, cases,
+checks, coverage and any untested behavior. For example, “Both late
+replies failed before the fix. All four cases passed afterward with
+six checks. We did not test real network timing.” See the [CLI reference](https://github.com/LeeMatthewHiggins/throwback/blob/main/tool/TOOL.md)
+for flags, exit codes and report fields.

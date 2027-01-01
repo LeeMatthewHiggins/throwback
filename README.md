@@ -20,6 +20,21 @@ dart pub add dev:throwback
 
 [Register your first scenario](#use-it-in-another-project) or try the [standalone Dart example](example/throwback.dart). For the search and Flutter demos, use the [repository checkout](https://github.com/LeeMatthewHiggins/throwback).
 
+## Using a coding agent
+
+Follow the [Throwback skill](skills/throwback/SKILL.md) to reproduce a bug,
+check a fix against the same trace and keep a regression. The
+[CLI reference](tool/TOOL.md) explains the JSON reports and exit codes.
+For changes to Throwback itself, see [AGENTS.md](AGENTS.md).
+
+This checkout exposes `$throwback` to Codex through `.agents/skills`.
+To use it in another repository, copy the `skills/throwback` directory
+into that repository's `.agents/skills/` directory. Try this request.
+
+> Use $throwback to check whether a late search response can overwrite
+> a newer result. Reproduce the failure, fix it, and save a regression.
+> Tell me which event orders you tested and which remain untested.
+
 ## What comes from Blood?
 
 [Blood](https://github.com/anomalyco/blood) inspired the idea of connecting exploration, shrinking, replay and regression testing. Throwback brings part of that workflow to the existing Dart and Flutter test runners. Its strongest feature is reproducing a failure you can describe. You define the rules and expose the actions Throwback can explore.
