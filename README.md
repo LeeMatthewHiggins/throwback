@@ -229,9 +229,11 @@ Seeded generation is always a sample, even after the last requested draw. Use st
 
 - A [v1 trace](examples/stale-search.json) contains the scenario ID and version, invariant ID and concrete steps. Keep the invariant stable when fixing a bug. Increment the scenario version when changing the meaning of its inputs.
 - Each call must start with fresh state. Consume `run.steps` in order. Call `run.invalid` for impossible histories and `run.violate` for genuine failures. Unexpected exceptions are inconclusive.
-- The reducer tries deleting blocks of steps and then calls your optional `simplify` function for shorter inputs. It keeps a candidate only if the scenario, version, invariant and failure category match. It may find a smaller case without finding the absolute minimum.
+- The reducer tries deleting blocks of steps and then calls your optional `simplify` function for shorter inputs. It keeps a candidate only if its `failureIdentity` matches the original scenario, version, invariant and failure category. Step numbers, payloads and source locations can change. It may find a smaller case without finding the absolute minimum.
 - The CLI saves `original.json`, `reduced.json` and `report.json` under `.dart_tool/throwback/`. A confirmed reduction reproduces in a fresh process. For other outcomes, the replay command points to the original.
 - Use only trusted project code and synthetic inputs. Traces are data, with a 1 MiB limit, up to 4,096 steps and [nesting up to depth 16](doc/trace.md). The CLI runs your project’s `tool/throwback.dart`. Async timeouts cannot cancel external work or stop a synchronous loop.
+
+The [search scenario](examples/stale_search.dart) sets `recordSyntheticState: true` so you can compare the original and reduced views in `report.json`. The report also records the first failing step for each trace, SDK versions, Git revision when available and exploration limits. Expected and actual values are redacted by default and always omitted from CLI stdout. Trace inputs remain intact, so review them before sharing.
 
 ## Development
 

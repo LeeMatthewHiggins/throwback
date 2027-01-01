@@ -83,8 +83,9 @@ List<String> regressionFiles() {
     ..sort();
 }
 
-void writeReport(Directory dir, Map<String, Object?> report) {
+String writeReport(Directory dir, Map<String, Object?> report) {
   final file = File(p.join(dir.path, 'report.json'))
     ..createSync(exclusive: true);
   file.writeAsStringSync(jsonEncode(report));
+  return file.path;
 }

@@ -15,6 +15,7 @@ final class Scenario {
     required this.run,
     this.version = 1,
     this.requireCheck = false,
+    this.recordSyntheticState = false,
     this.requiredCoverage = const {},
     this.cases,
     this.samples,
@@ -33,6 +34,10 @@ final class Scenario {
 
   /// Require at least one [Replay.check] before a replay can pass.
   final bool requireCheck;
+
+  /// Allow the CLI to save expected and actual scalar values in the local
+  /// failure report. Enable only for scenarios using synthetic state.
+  final bool recordSyntheticState;
 
   /// Events that must occur across the cases in an exploration. Use stable
   /// identifiers here, never input data. A single replay can cover a subset.
@@ -54,6 +59,15 @@ final class Scenario {
 }
 
 enum Status { passed, violation, inconclusive }
+
+/// Stable across reductions and source edits. A scenario version change
+/// indicates incompatible inputs and must also prevent a match.
+typedef FailureIdentity = ({
+  String scenario,
+  int scenarioVersion,
+  String invariant,
+  String category,
+});
 
 /// Results are deliberately separate from the trace so the same case can pass
 /// after a fix. Keep any application values in [expected] and [actual] synthetic.
@@ -81,13 +95,19 @@ final class ReplayResult {
   final Object? expected;
   final Object? actual;
 
-  bool sameFailure(ReplayResult other) =>
-      status == Status.violation &&
-      other.status == Status.violation &&
-      trace.scenario == other.trace.scenario &&
-      trace.scenarioVersion == other.trace.scenarioVersion &&
-      trace.invariant == other.trace.invariant &&
-      category == other.category;
+  FailureIdentity? get failureIdentity => status == Status.violation
+      ? (
+          scenario: trace.scenario,
+          scenarioVersion: trace.scenarioVersion,
+          invariant: trace.invariant,
+          category: category!,
+        )
+      : null;
+
+  bool sameFailure(ReplayResult other) {
+    final identity = failureIdentity;
+    return identity != null && identity == other.failureIdentity;
+  }
 
   Map<String, Object?> toJson() => {
     'scenario': trace.scenario,
@@ -99,6 +119,13 @@ final class ReplayResult {
     'coverage': coverage.toList()..sort(),
     'message': message,
     if (category != null) 'category': category,
+    if (failureIdentity case final identity?)
+      'failureIdentity': {
+        'scenario': identity.scenario,
+        'scenarioVersion': identity.scenarioVersion,
+        'invariant': identity.invariant,
+        'category': identity.category,
+      },
     if (step != null) 'step': step,
   };
 }

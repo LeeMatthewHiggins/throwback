@@ -1,8 +1,7 @@
-import 'dart:io';
-
 import 'package:args/args.dart';
 
 import '../../throwback.dart';
+import '../failure_evidence.dart';
 import '../files.dart';
 import '../replay_worker.dart';
 import 'throwback_command.dart';
@@ -63,25 +62,35 @@ final class ExploreCommand extends ThrowbackCommand {
     final reason = strict && campaign.outcome == Outcome.sampled
         ? 'Strict exploration requires all cases to run'
         : campaign.reason;
-    final seen = <String>{};
-    final failures = <Report>[];
-    for (final violation in campaign.violations) {
-      if (!seen.add(violation.category!)) continue;
-      failures.add(await _reduce(scenario, violation, attempts, campaign));
-    }
     final count = campaign.results.length;
-    final broken = campaign.violations.length;
-    return {
-      'status': campaign.outcome.name,
+    final bounds = {
       'strict': strict,
-      'scenario': scenario.id,
-      'invariant': scenario.invariant,
       'cases': count,
       'maxCases': campaign.maxCases,
       if (campaign.seed != null) 'seed': campaign.seed,
       'maxShrinks': attempts,
+      'shrinkBudgetMs': defaultShrinkBudget.inMilliseconds,
       'timeoutMs': timeout.inMilliseconds,
       'exhausted': campaign.exhausted,
+    };
+    final seen = <FailureIdentity>{};
+    final failures = <Report>[];
+    late final environment = failureEnvironment();
+    for (final violation in campaign.violations) {
+      if (!seen.add(violation.failureIdentity!)) continue;
+      failures.add(
+        await _reduce(scenario, violation, attempts, {
+          ...bounds,
+          ...await environment,
+        }),
+      );
+    }
+    final broken = campaign.violations.length;
+    return {
+      'status': campaign.outcome.name,
+      'scenario': scenario.id,
+      'invariant': scenario.invariant,
+      ...bounds,
       'checks': campaign.checks,
       'coverage': campaign.coverage.toList()..sort(),
       'missingCoverage': campaign.missingCoverage.toList()..sort(),
@@ -98,7 +107,7 @@ final class ExploreCommand extends ThrowbackCommand {
     Scenario scenario,
     ReplayResult failure,
     int attempts,
-    Campaign campaign,
+    Report context,
   ) async {
     final dir = artifactDirectory();
     final original = writeTrace(dir, 'original.json', failure.trace);
@@ -114,23 +123,25 @@ final class ExploreCommand extends ThrowbackCommand {
     final recommended = confirmation == 'confirmed' ? reduced : original;
     final report = {
       ...result.toJson(),
+      ...context,
       'schemaVersion': 1,
-      'dart': Platform.version.split(' ').first,
+      'runner': 'dart',
       'original': original.path,
       'reduced': reduced.path,
       'originalSteps': failure.trace.steps.length,
-      if (campaign.seed != null) ...{
-        'seed': campaign.seed,
-        'maxCases': campaign.maxCases,
-      },
       'originalStep': failure.step,
-      'timeoutMs': timeout.inMilliseconds,
       'attempts': reduction.attempts,
       'stopped': reduction.reason,
       'confirmation': confirmation,
       'command': replayCommand(recommended.path, timeout),
     };
-    writeReport(dir, report);
-    return report;
+    final path = writeReport(dir, {
+      ...report,
+      'evidence': {
+        'original': observation(scenario, failure),
+        'reduced': observation(scenario, result),
+      },
+    });
+    return {...report, 'report': path};
   }
 }
