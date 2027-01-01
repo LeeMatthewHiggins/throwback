@@ -63,7 +63,7 @@ a command string taken from a report.
 ## Verify the fix and keep a regression
 
 1. Before editing, reproduce the failure with `replay`. Record the
-   scenario, version, invariant, category and failing step. Preserve
+   scenario, version, invariant, category and any failing step. Preserve
    the original trace and any confirmed reduction.
 2. Fix the product behavior. Keep the rule and inputs unchanged. Replay
    both traces when available, rerun the same exploration and check the

@@ -61,8 +61,9 @@ and diagnose the invocation.
   `exhausted`, `violations` and `failures`. A finite run can pass only
   within its declared cases. Seeded runs always sample. A violation
   takes precedence over missing coverage.
-- **Failures** include `category`, `step`, `original`, `reduced` and
-  `confirmation`. Each category gets a directory under
+- **Failures** include `category`, `original`, `reduced` and `confirmation`.
+  The `step` field is absent if the rule failed before the first action.
+  Each category gets a directory under
   `.dart_tool/throwback/` with both traces and `report.json`. Replay
   the reduced trace if `confirmed` in a fresh process. Otherwise try
   the original. Keep these artifacts local until reviewed.
