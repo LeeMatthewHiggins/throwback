@@ -222,6 +222,22 @@ To require an event across a set of cases, declare `requiredCoverage: const {'la
 
 Exploration reports `checks`, `coverage` and `missingCoverage` in JSON. A missing event makes the run inconclusive unless a violation already establishes a failure. Individual traces can still replay without hitting every event. These checks tell you which rules ran and which events the harness reported. You still choose the rules.
 
+## Rerun a failure while you edit
+
+From the checkout, keep the late error at the front of the queue.
+
+```sh
+dart run throwback watch search.latest-result --first examples/stale-search.json --max-cases 4 --strict
+```
+
+After an edit, watch reloads the registration and replays your chosen
+trace and any failures from the previous cycle. It then checks every
+saved regression and explores the named scenario. The first violation
+shows how long it took to find. Wait for the final verdict before
+trusting a pass. Use Ctrl+C to stop or `--once --json` for one report.
+See the [watch reference](tool/TOOL.md#watch-mode) for file coverage
+and limits.
+
 ## CLI reference
 
 Run `dart run throwback --help` to list commands. Use `dart run throwback explore --help` or `dart run throwback help save` for command-specific options.
@@ -232,6 +248,7 @@ Run `dart run throwback --help` to list commands. Use `dart run throwback explor
 | `explore <scenario> [--strict]` | Run the supplied cases or seeded draws and reduce the first violation of each category. |
 | `replay <file>` | Replay the saved steps using the registered scenario. |
 | `save <file> --name <case> [--dart-test]` | Preview a fixture and optional Dart test. Add `--apply` to write them. |
+| `watch <scenario>` | Check saved failures, regressions and exploration again after edits. |
 | `check` | Replay JSON files directly under `test/regressions/` in filename order. An empty set is inconclusive. A malformed file stops the command. |
 
 Use `--runner` with a trusted, project-relative `.dart` file for a different registration. Quote paths containing spaces, for example `dart run throwback --runner 'tool/other search.dart' replay 'cases/late reply.json'`. Pass a literal filename starting with a dash after `--`. Replay uses the trace’s concrete steps. Trace data cannot select scripts or commands.

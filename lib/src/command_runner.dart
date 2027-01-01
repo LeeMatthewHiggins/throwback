@@ -8,6 +8,7 @@ import 'commands/install_skill_command.dart';
 import 'commands/replay_command.dart';
 import 'commands/save_command.dart';
 import 'commands/throwback_command.dart';
+import 'commands/watch_command.dart';
 
 /// The Very Good CLI command layout, with project-owned registrations.
 /// Commands return a report so text and JSON share the same exit policy.
@@ -35,6 +36,7 @@ final class ThrowbackCommandRunner extends CommandRunner<Report> {
     addCommand(ExploreCommand(scenarios));
     addCommand(ReplayCommand(scenarios));
     addCommand(CheckCommand(scenarios));
+    addCommand(WatchCommand(scenarios));
     addCommand(SaveCommand(scenarios));
   }
 

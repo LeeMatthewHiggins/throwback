@@ -38,6 +38,6 @@ The [comparison with Blood](blood.md) shows where the preview achieves its goals
 
 ## After the preview
 
-- [Watch mode](https://github.com/LeeMatthewHiggins/throwback/issues/27) could rerun previous failures first after an edit.
+- [Watch mode](../tool/TOOL.md#watch-mode) replays previous failures first after an edit, then checks the saved regressions and explores one scenario.
 - Explore how to generate legal action sequences from constraints. Today the author must encode those rules.
 - Collect independent [clean-checkout feedback](https://github.com/LeeMatthewHiggins/throwback/issues/24) from another developer.
