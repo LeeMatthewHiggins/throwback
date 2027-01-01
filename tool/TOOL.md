@@ -109,6 +109,11 @@ malformed reports as incomplete.
 - **Check** reports a case count and per-file `results` for a completed
   run. A malformed file stops the command.
 
+[Versioned result examples](../doc/results.md) show each exploration outcome
+and the linked Dart and Flutter test reports. CLI reports identify the
+`runner` as `dart` and include `entryPoint` when run from a project-local Dart
+source file. Each replay row includes its trace `path` and `timeoutMs`.
+
 ### Match a failure
 
 Only violations have a `failureIdentity`. Compare its `scenario`,

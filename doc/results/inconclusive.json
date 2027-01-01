@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "runner": "dart",
+  "entryPoint": "tool/throwback.dart",
+  "status": "inconclusive",
+  "scenario": "search.latest-result",
+  "invariant": "latest-success-remains-visible",
+  "strict": true,
+  "cases": 2,
+  "maxCases": 2,
+  "maxShrinks": 100,
+  "shrinkBudgetMs": 10000,
+  "timeoutMs": 5000,
+  "exhausted": false,
+  "checks": 2,
+  "coverage": [],
+  "missingCoverage": [
+    "late-reply"
+  ],
+  "violations": 0,
+  "failures": [],
+  "message": "search.latest-result · 2 cases · 2 checks · 0 violations · Missing required coverage: late-reply",
+  "reason": "Missing required coverage: late-reply",
+  "exitCode": 2
+}

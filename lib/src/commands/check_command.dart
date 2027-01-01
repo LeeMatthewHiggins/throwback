@@ -29,8 +29,7 @@ final class CheckCommand extends TraceCommand {
     }
     final rows = <Report>[];
     for (final path in files) {
-      final row = await replayFile(path);
-      rows.add({...row, 'path': path});
+      rows.add(await replayFile(path));
     }
     final first =
         rows.where((r) => r['status'] == 'violation').firstOrNull ??

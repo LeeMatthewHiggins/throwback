@@ -231,6 +231,8 @@ Use `--json` for a machine-readable report. The defaults are `--max-cases 100`, 
 | 64 | Invalid invocation, missing registration, unreadable trace format or unknown scenario. |
 | 130 / 143 | The launcher received SIGINT / SIGTERM on POSIX. The run is incomplete and may have no report. |
 
+See the [versioned JSON examples](doc/results.md) for all four verification outcomes. The same guide shows how to link saved replays to their Dart or Flutter test events and keep expected demo failures separate.
+
 ### Require a complete run in CI
 
 ```sh

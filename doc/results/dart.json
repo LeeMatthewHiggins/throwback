@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "runner": "dart test",
+  "runnerExitCode": 0,
+  "status": "passed",
+  "cases": 1,
+  "results": [
+    {
+      "scenario": "search.latest-result",
+      "scenarioVersion": 1,
+      "invariant": "latest-success-remains-visible",
+      "suiteID": 0,
+      "testID": 4,
+      "path": "test/regressions/late-error.json",
+      "status": "passed",
+      "checks": 2
+    }
+  ],
+  "demonstrations": [],
+  "exitCode": 0
+}

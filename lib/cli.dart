@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:args/command_runner.dart';
+import 'package:path/path.dart' as p;
 
 import 'src/child.dart';
 import 'src/command_runner.dart';
@@ -111,7 +112,17 @@ int _emit(Report report, bool machine, {int? code}) {
         _ => 0,
       };
   if (machine) {
-    final json = {'schemaVersion': 1, ...report, 'exitCode': exit};
+    final script = Platform.script;
+    final json = {
+      'schemaVersion': 1,
+      'runner': 'dart',
+      if (script.scheme == 'file' &&
+          script.path.endsWith('.dart') &&
+          p.isWithin(Directory.current.path, script.toFilePath()))
+        'entryPoint': p.relative(script.toFilePath()),
+      ...report,
+      'exitCode': exit,
+    };
     stdout.writeln(jsonEncode(json));
   } else {
     _writeText(report, exit);

@@ -110,3 +110,8 @@ checks, coverage and any untested behavior. For example, “Both late
 replies failed before the fix. All four cases passed afterward with
 six checks. We did not test real network timing.” See the [CLI reference](https://github.com/LeeMatthewHiggins/throwback/blob/main/tool/TOOL.md)
 for flags, exit codes and report fields.
+
+When consuming [test reports](https://github.com/LeeMatthewHiggins/throwback/blob/main/doc/results.md),
+match replays by runner invocation, suite ID and test ID. Keep expected demo
+violations separate. A missing, skipped or interrupted required case cannot
+establish a pass.

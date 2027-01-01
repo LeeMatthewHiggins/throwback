@@ -84,6 +84,53 @@ void main() {
     return json;
   }
 
+  for (final (status, limit, code) in [
+    ('passed', 4, 0),
+    ('sampled', 3, 0),
+    ('inconclusive', 2, 2),
+    ('violation', 4, 1),
+  ]) {
+    test('published $status example agrees with the CLI', () async {
+      final file = File('doc/results/$status.json');
+      final example = jsonDecode(file.readAsStringSync()) as _Json;
+      final broken = status == 'violation';
+      final report = await cli(
+        [
+          'explore',
+          scenario,
+          '--max-cases',
+          '$limit',
+          if (status != 'sampled') '--strict',
+        ],
+        broken: broken,
+        code: code,
+      );
+      expect(report['status'], status);
+      expect(
+        example['entryPoint'],
+        broken ? 'examples/buggy.dart' : 'tool/throwback.dart',
+      );
+      for (final key in [
+        'schemaVersion',
+        'runner',
+        'scenario',
+        'status',
+        'cases',
+        'strict',
+        'maxCases',
+        'maxShrinks',
+        'timeoutMs',
+        'exhausted',
+        'checks',
+        'missingCoverage',
+        'violations',
+        'exitCode',
+      ]) {
+        expect(report[key], example[key], reason: key);
+      }
+    });
+  }
+
   test('command help works without a project entry point', () async {
     Future<String> help(List<String> args) async {
       final result = await Process.run(Platform.resolvedExecutable, [

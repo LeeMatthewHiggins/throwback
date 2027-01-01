@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:throwback/test_events.dart';
 import 'package:throwback/throwback.dart' as tb;
 
 import '../../../examples/search_replay.dart';
@@ -84,6 +85,20 @@ tb.Scenario _scenario(
 tb.Trace _load(String name) =>
     tb.Trace.decode(File('../../examples/$name.json').readAsStringSync());
 
+void _recordSavedReplay(
+  tb.ReplayResult result, {
+  required String outcome,
+  required bool guarded,
+}) {
+  if (Platform.environment['THROWBACK_EVENTS'] != '1') return;
+  final file = outcome == 'error' ? 'stale-search' : 'stale-success';
+  recordReplay(
+    result,
+    path: '../../examples/$file.json',
+    expectedCategory: guarded ? null : 'stale-$outcome',
+  );
+}
+
 void _testOrder(
   tb.Trace trace, {
   required String outcome,
@@ -103,6 +118,9 @@ void _testOrder(
     );
     final stale = outcome == 'error' ? 'error' : 'dar';
     final fails = isLate && !guarded;
+    if (isLate) {
+      _recordSavedReplay(result, outcome: outcome, guarded: guarded);
+    }
     expect(
       result.status,
       fails ? tb.Status.violation : tb.Status.passed,

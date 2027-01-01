@@ -16,6 +16,8 @@ abstract base class TraceCommand extends ThrowbackCommand {
     return {
       ...result.toJson(),
       'cases': 1,
+      'path': path,
+      'timeoutMs': timeout.inMilliseconds,
       'message':
           '${trace.scenario} · ${result.category ?? result.message}'
           '${result.step == null ? "" : " at step ${result.step}"}',
