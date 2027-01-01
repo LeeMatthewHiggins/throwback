@@ -77,7 +77,7 @@ Write a scenario and a rule
                       Save it and run it in CI
 ```
 
-If the shorter trace fails to reproduce, the CLI recommends the original. You decide which inputs are safe to save. A complete pass only covers the declared cases.
+If the shorter trace fails to reproduce, Throwback tries the original in another fresh process. It recommends only a trace that reproduces the same failure. If neither does, the violation still counts. Check for shared state or missing setup before saving a regression. A complete pass only covers the declared cases.
 
 ## Try it in this checkout
 
@@ -235,8 +235,9 @@ dart run throwback watch search.latest-result --first examples/stale-search.json
 ```
 
 After an edit, watch reloads the registration and replays your chosen
-trace and any failures from the previous cycle. It then checks every
-saved regression and explores the named scenario. The first violation
+trace, failed regressions and confirmed exploration failures from the
+previous cycle. It then checks every saved regression and explores the
+named scenario. The first violation
 shows how long it took to find. Wait for the final verdict before
 trusting a pass. Use Ctrl+C to stop or `--once --json` for one report.
 See the [watch reference](tool/TOOL.md#watch-mode) for file coverage
@@ -284,7 +285,7 @@ Seeded generation is always a sample, even after the last requested draw. Use st
 - A [v1 trace](examples/stale-search.json) contains the scenario ID and version, invariant ID and concrete steps. Keep the invariant stable when fixing a bug. Increment the scenario version when changing the meaning of its inputs.
 - Each call must start with fresh state. Consume `run.steps` in order. Call `run.invalid` for impossible histories and `run.violate` for genuine failures. Unexpected exceptions are inconclusive.
 - The reducer tries deleting blocks of steps and then calls your optional `simplify` function for shorter inputs. It keeps a candidate only if its `failureIdentity` matches the original scenario, version, invariant and failure category. Step numbers, payloads and source locations can change. It may find a smaller case without finding the absolute minimum.
-- The CLI saves `original.json`, `reduced.json` and `report.json` under `.dart_tool/throwback/`. A confirmed reduction reproduces in a fresh process. For other outcomes, the replay command points to the original.
+- The CLI saves `original.json`, `reduced.json` and `report.json` under `.dart_tool/throwback/`. Each failure’s `recommended` field identifies the confirmed input. A null value means neither trace reproduced the failure. The original remains available for diagnosis.
 - Use only trusted project code and synthetic inputs. Traces are data, with a 1 MiB limit, up to 4,096 steps and [nesting up to depth 16](doc/trace.md). Async timeouts cannot cancel external work or stop a synchronous loop.
 
 The [search scenario](examples/stale_search.dart) sets `recordSyntheticState: true` so you can compare the original and reduced views in `report.json`. The report also records the first failing step for each trace, SDK versions, Git revision when available and exploration limits. Expected and actual values are redacted by default and always omitted from CLI stdout. Trace inputs remain intact, so review them before sharing.

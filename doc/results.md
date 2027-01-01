@@ -25,7 +25,9 @@ Invalid usage or input exits 64. See the [CLI reference](../tool/TOOL.md)
 for non-verification commands.
 
 Each failure has a `failureIdentity` and paths for the original input,
-reduced input and evidence report. Use the reduction only if confirmed.
+reduced input and evidence report. Use the `path` for the `recommended`
+input. When `recommended` is null, neither input reproduced the failure.
+The violation still counts and the original is available for diagnosis.
 Artifact directories vary between runs. The example omits the local revision
 value. Searches without failures write no traces. A single replay reports
 its input `path` and timeout, with no search budget.

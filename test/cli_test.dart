@@ -54,6 +54,7 @@ void main() {
   const scenario = 'search.latest-result';
   final guarded = File('tool/throwback.dart').absolute.path;
   final buggy = File('examples/buggy.dart').absolute.path;
+  final leaky = File('test/fixtures/leaky_state.dart').absolute.path;
 
   setUp(() {
     root = Directory.systemTemp.createTempSync('throwback test ');
@@ -230,6 +231,10 @@ void main() {
       for (final row in failures) {
         expect(row['confirmation'], 'confirmed');
         final path = row['reduced'] as String;
+        expect(row['originalConfirmation'], isNull);
+        expect(row['recommended'], 'reduced');
+        expect(row['path'], path);
+        expect(row['step'], row['reducedStep']);
         expect((row['command'] as String), contains(path));
         expect(
           File(p.join(root.path, row['original'] as String)).existsSync(),
@@ -245,11 +250,7 @@ void main() {
   test(
     'fresh workers distinguish three ways leaked state can mislead reduction',
     () async {
-      final report = await cli(
-        ['explore', 'cache'],
-        entry: File('test/fixtures/leaky_state.dart').absolute.path,
-        code: 1,
-      );
+      final report = await cli(['explore', 'cache'], entry: leaky, code: 1);
       final rows = (report['failures'] as List<Object?>).cast<_Json>();
       expect(
         {for (final row in rows) row['category']: row['confirmation']},
@@ -260,16 +261,65 @@ void main() {
         },
       );
       for (final row in rows) {
+        expect(row['originalConfirmation'], row['confirmation']);
+        expect(row, containsPair('recommended', null));
+        expect(row['path'], row['original']);
+        expect(row['step'], 2);
         expect(row['originalSteps'], 2);
-        expect(row['steps'], 1);
-        expect(row['command'], contains(row['original']));
-        expect(row['command'], isNot(contains(row['reduced'])));
+        expect(row['steps'], 2);
+        expect(row['reducedStep'], 1);
+        expect(row['reducedSteps'], 1);
+        expect(row, isNot(contains('command')));
+        expect(row['diagnosticCommand'], contains(row['original']));
+        final saved = _readReport(root, row);
+        expect(saved['originalConfirmation'], row['originalConfirmation']);
+        expect(saved['confirmation'], row['confirmation']);
         for (final key in ['original', 'reduced']) {
           final file = File(p.join(root.path, row[key] as String));
           final input = jsonDecode(file.readAsStringSync()) as _Json;
           expect(input['steps'], hasLength(key == 'original' ? 2 : 1));
         }
       }
+    },
+  );
+
+  test('only an original with its own setup earns a replay command', () async {
+    final report = await cli(['explore', 'mixed'], entry: leaky, code: 1);
+    final rows = (report['failures'] as List<Object?>).cast<_Json>();
+    expect(rows.first['recommended'], isNull);
+    final row = rows.last;
+    expect(row['confirmation'], 'did not reproduce');
+    expect(row['originalConfirmation'], 'confirmed');
+    expect(row['recommended'], 'original');
+    expect(row['path'], row['original']);
+    expect(row['step'], 2);
+    expect(row['reducedStep'], 1);
+    expect(row['command'], contains(row['original']));
+    expect(row, isNot(contains('diagnosticCommand')));
+    final replay = await cli(
+      ['replay', row['path']! as String],
+      entry: leaky,
+      code: 1,
+    );
+    expect(replay['failureIdentity'], row['failureIdentity']);
+    expect(replay['step'], row['step']);
+  });
+
+  test(
+    'text distinguishes diagnostics from confirmed original replays',
+    () async {
+      final result = await Process.run(Platform.resolvedExecutable, [
+        leaky,
+        'explore',
+        'mixed',
+      ], workingDirectory: root.path);
+      expect(result.exitCode, 1);
+      final text = result.stdout as String;
+      expect(text, contains('leaked-pass · step 2 · unconfirmed'));
+      expect(text, contains('neither trace reproduced'));
+      expect(text, contains('Unconfirmed diagnostic'));
+      expect(text, contains('leaked-fallback · step 2 · confirmed original'));
+      expect(text, isNot(contains('reduced.json')));
     },
   );
 
@@ -281,7 +331,9 @@ void main() {
     );
     final row = (report['failures'] as List<Object?>).single! as _Json;
     expect(row['confirmation'], 'inconclusive');
-    expect(row['command'], contains(row['original']));
+    expect(row['originalConfirmation'], 'inconclusive');
+    expect(row, isNot(contains('command')));
+    expect(row['diagnosticCommand'], contains(row['original']));
     final saved = _readReport(root, row);
     expect(saved['flutter'], isNull);
     expect(saved['evidence'], {

@@ -10,6 +10,7 @@ import 'package:path/path.dart' as p;
 import 'src/child.dart';
 import 'src/command_runner.dart';
 import 'src/commands/throwback_command.dart';
+import 'src/failure_evidence.dart';
 import 'src/files.dart';
 import 'throwback.dart';
 
@@ -135,18 +136,16 @@ void _writeText(Report report, int exit) {
   output("Throwback · ${report['status']} · ${report['message']}");
   if (report['failures'] case final List<Report> failures) {
     for (final row in failures) {
-      final where = row['step'] == null
-          ? 'before step 1'
-          : "step ${row['step']}";
-      output(
-        "  ${row['category']} · $where · ${row['confirmation']} · "
-        "${row['invariant']} failed",
-      );
-      final trace = row['confirmation'] == 'confirmed'
-          ? row['reduced']
-          : row['original'];
-      output('  Trace: $trace');
-      output("  ${row['command']}");
+      output("  ${failureSummary(row)} · ${row['invariant']} failed");
+      if (row['originalConfirmation'] case final String original) {
+        output("  Reduction ${row['confirmation']} · original $original");
+      }
+      output("  Trace: ${row['path']}");
+      if (row['command'] case final String command) {
+        output('  $command');
+      } else {
+        output("  Unconfirmed diagnostic · ${row['diagnosticCommand']}");
+      }
     }
   }
   if (report['command'] != null) output(report['command']);

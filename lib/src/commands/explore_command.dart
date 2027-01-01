@@ -120,9 +120,18 @@ final class ExploreCommand extends ThrowbackCommand {
     final result = reduction.best;
     final reduced = writeTrace(dir, 'reduced.json', result.trace);
     final confirmation = await confirmReplay(reduced, result, timeout);
-    final recommended = confirmation == 'confirmed' ? reduced : original;
+    final useReduction = confirmation == 'confirmed';
+    final originalConfirmation = useReduction
+        ? null
+        : await confirmReplay(original, failure, timeout);
+    final recommended = switch ((confirmation, originalConfirmation)) {
+      ('confirmed', _) => 'reduced',
+      (_, 'confirmed') => 'original',
+      _ => null,
+    };
+    final trace = useReduction ? reduced : original;
     final report = {
-      ...result.toJson(),
+      ...(useReduction ? result : failure).toJson(),
       ...context,
       'schemaVersion': 1,
       'runner': 'dart',
@@ -130,10 +139,18 @@ final class ExploreCommand extends ThrowbackCommand {
       'reduced': reduced.path,
       'originalSteps': failure.trace.steps.length,
       'originalStep': failure.step,
+      'reducedSteps': result.trace.steps.length,
+      'reducedStep': result.step,
       'attempts': reduction.attempts,
       'stopped': reduction.reason,
       'confirmation': confirmation,
-      'command': replayCommand(recommended.path, timeout),
+      'originalConfirmation': originalConfirmation,
+      'recommended': recommended,
+      'path': trace.path,
+      if (recommended == null)
+        'diagnosticCommand': replayCommand(trace.path, timeout)
+      else
+        'command': replayCommand(trace.path, timeout),
     };
     final path = writeReport(dir, {
       ...report,
