@@ -12,6 +12,27 @@ finishes first. If A finishes late, it can [hide B behind an error](../examples/
 or [replace B with stale data](../examples/stale-success.json). A shorter trace that switches
 between these failures can point a developer at the wrong fix.
 
+## What to build and what to reuse
+
+A recipe using two ordinary tests is enough when both inputs are already
+known. We also want to discover a failing order, reduce it without switching
+bugs and use the same file after a fix. In [these probes](#what-we-observed),
+all three integrations could reproduce a failure, but the reduced or replayed
+case could change category. An adapter would still have to preserve that
+identity and translate the recorded choices for each runner.
+
+| Boundary | Decision |
+| --- | --- |
+| Pure Dart | Register a `Scenario`, supply ordered steps in a `Trace` and call `replay`. Add `explore` and `shrink` only for discovery. A saved case needs no generator, seed or native engine. |
+| Flutter | Use [WidgetTester](../example/flutter/test/stale_search_test.dart) and a fake service. Keep frame advances in the harness and Flutter dependencies in the example. |
+| Developer tools | Keep process isolation, files and reports in the CLI. The [package](../pubspec.yaml) depends on `args` and `path`. Ordinary Dart tests use `package:test` and need neither a global CLI nor Dallow. |
+
+This narrows the downstream work to a portable [trace](../lib/src/trace.dart),
+category-preserving reduction and small runner integrations. We ruled out a
+new test runner, a general scheduler and mandatory generator adapters. Keep
+the [probe packages](../tool/probes) isolated so their SDK and platform
+constraints apply only when repeating the comparison.
+
 ## Reproduce the comparison
 
 From the Throwback checkout, use Bash and Dart 3.11 or later. We ran these
