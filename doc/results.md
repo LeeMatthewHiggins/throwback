@@ -54,6 +54,7 @@ The [widget check](../tool/widget_report.dart) requires ten visible tests
 exactly once each. It checks both response orders for both implementations
 and both outcomes, plus the empty trace and the completion without a request.
 It matches each saved replay to its test by ID, path and expected category.
+Both guarded and buggy replays must report the same search rule.
 The reversed orders and invalid histories need no replay marker.
 A pass lists all ten names in `verifiedWidgetTests`. Keep the expected names
 in sync when renaming widget tests.
@@ -77,3 +78,35 @@ errors, missing markers for required paths, truncated streams and worker
 crashes prevent a pass. Without an established violation, incomplete runs
 exit 2. The report retains `runnerExitCode` separately. It omits arbitrary
 console messages and stack traces. Run the suite directly to debug failures.
+
+### Require a specific rule
+
+`requiredPaths` checks which paths the tests reported. To also check the
+rule exercised at a path, declare its expected scenario, version and
+invariant independently of the test output. The same API works with
+`TestRunner.dart` and `TestRunner.flutter`.
+
+```dart
+final report = testReport(
+  lines,
+  runner: TestRunner.dart,
+  runnerExitCode: process.exitCode,
+  requiredPaths: const [],
+  requiredIdentities: const {
+    'test/regressions/late-error.json': (
+      scenario: 'search.latest-result',
+      scenarioVersion: 1,
+      invariant: 'latest-success-remains-visible',
+    ),
+  },
+);
+```
+
+Every key in `requiredIdentities` already requires a regular replay. Use
+`requiredPaths` for any additional paths where the rule can vary. A missing
+replay or a conflicting marker, even from a demonstration at the same path,
+makes the report inconclusive.
+
+A different input can exercise the same rule. To detect a change to the
+steps themselves, use a generated regression test or
+[pin the reviewed trace digests](../README.md#keep-reviewed-inputs-fixed).

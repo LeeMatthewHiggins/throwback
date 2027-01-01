@@ -72,6 +72,16 @@ void main() {
     }
   });
 
+  test('both guarded and demo replays must exercise the search rule', () {
+    final lines = _stream(_names);
+    for (final (index, line) in lines.indexed) {
+      if (!line.contains('throwback:')) continue;
+      final changed = [...lines]
+        ..[index] = line.replaceFirst('search.latest-result', 'other');
+      expect(widgetReport(changed, 0)['exitCode'], 2);
+    }
+  });
+
   test('both demos must report the correct saved path and category', () {
     final lines = _stream(_names);
     final demo = lines.indexWhere((line) => line.contains('stale-error'));

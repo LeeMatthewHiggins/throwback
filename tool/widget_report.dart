@@ -6,6 +6,11 @@ typedef _Json = Map<String, Object?>;
 
 const _error = '../../examples/stale-search.json';
 const _success = '../../examples/stale-success.json';
+const _search = (
+  scenario: 'search.latest-result',
+  scenarioVersion: 1,
+  invariant: 'latest-success-remains-visible',
+);
 
 // Independent of the widget registration loop. Only BA uses a saved replay.
 // A null category requires a guarded pass, a null pair an unmarked test.
@@ -28,7 +33,8 @@ _Json widgetReport(List<String> lines, int runnerExitCode) {
     lines,
     runner: TestRunner.flutter,
     runnerExitCode: runnerExitCode,
-    requiredPaths: const [_error, _success],
+    requiredPaths: const [],
+    requiredIdentities: const {_error: _search, _success: _search},
   );
   if (report['status'] != 'passed') return report;
 
