@@ -39,6 +39,37 @@ Never use a trace value to select a program, command, file path or dynamic
 import. The CLI takes the input path from the caller. A scenario runs with
 your own permissions, so review the registration before running it.
 
+## Upgrade an older trace
+
+In 0.0.3 a counter could report a violation at step 1 for `[dec, inc]`
+without reading `inc`. Starting with 0.1.0, exact replay reports
+`inconclusive` and identifies step 2 as unread. The old `save` command
+already rejected this input. No schema conversion is needed.
+
+Keep the original. Inspect the rule and steps locally. If the first unread
+step is N, copy the first N − 1 actions into a **new** file, preserving
+the IDs and versions. Replay that file on the same registration. Confirm
+the expected category before using the prefix to verify a fix. An unread
+suffix alone cannot tell you whether the rule failed.
+
+Try this in the checkout with `jq` after `dart pub get`. Run each command
+separately because the first two replays intentionally exit nonzero.
+
+```sh
+work=$(mktemp -d)
+jq '.steps += [{"op":"search","id":"C","query":"darts"}]' examples/stale-search.json > "$work/original.json"
+dart run throwback --runner examples/buggy.dart replay "$work/original.json" --json
+jq '.steps = .steps[:4]' "$work/original.json" > "$work/prefix.json"
+dart run throwback --runner examples/buggy.dart replay "$work/prefix.json" --json
+dart run throwback replay "$work/prefix.json" --json
+```
+
+The broken controller first reports unread step 5 (exit 2). The four-step
+copy reproduces `stale-error` at step 4 (exit 1). The guarded controller
+passes that same copy (exit 0). For direct Dart use, create a new trace
+with `trace.withSteps(trace.steps.take(4).toList())` and call `replay`
+on it. Keep exact replay enabled for saved files.
+
 ## Isolate the search controller
 
 Run `dart test test/search_test.dart test/core_test.dart` with the Dart SDK.

@@ -311,6 +311,8 @@ Seeded generation is always a sample, even after the last requested draw. Use st
 
 ## How replay works
 
+Upgrading from 0.0.3? Exact replay now rejects unread steps. [Check an older trace and preserve its original inputs](doc/trace.md#upgrade-an-older-trace).
+
 - A [v1 trace](examples/stale-search.json) contains the scenario ID and version, invariant ID and concrete steps. Keep the invariant stable when fixing a bug. Increment the scenario version when changing the meaning of its inputs.
 - Each call must start with fresh state. Consume `run.steps` in order. Call `run.invalid` for impossible histories and `run.violate` for genuine failures. Unexpected exceptions are inconclusive.
 - The reducer tries deleting blocks of steps and then calls your optional `simplify` function for shorter inputs. It keeps a candidate only if its `failureIdentity` matches the original scenario, version, invariant and failure category. Step numbers, payloads and source locations can change. It may find a smaller case without finding the absolute minimum.
