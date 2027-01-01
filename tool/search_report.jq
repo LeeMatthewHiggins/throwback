@@ -8,11 +8,14 @@ def valid_pass:
   .checks >= $limit and .violations == 0 and .coverage == ["late-reply"] and
   .missingCoverage == [] and .failures == [];
 
+def confirmation: known(["confirmed","did not reproduce","different failure","inconclusive"]);
 def safe_failure:
   select(type == "object" and (.category == "stale-error" or .category == "stale-success"))
   | select(.original | strings | test("^\\.dart_tool/throwback/failure-[a-zA-Z0-9]+/original\\.json\\z"))
   | {category, original, step: (.step | number_or_null),
-     confirmation: (.confirmation | known(["confirmed","unconfirmed","inconclusive"]))}
+     confirmation: (.confirmation | confirmation),
+     originalConfirmation: (.originalConfirmation | confirmation),
+     recommended: (.recommended | known(["original","reduced"]))}
     + if .confirmation == "confirmed" and .reduced == (.original | sub("original.json$";"reduced.json"))
       then {reduced} else {} end;
 
@@ -42,7 +45,8 @@ def reason:
 (try fromjson catch null) | if type == "object" then . else null end
 | reason as $reason
 | {mode: $mode, valid: ($reason == null), reason: $reason, exitCode: $exit,
-   expected: {cases: $limit, maxCases: $limit, maxShrinks: 100, timeoutMs: 2000},
+   expected: {exitCode: (if $mode == "broken" then 1 elif $mode == "incomplete" then 2 else 0 end),
+              cases: $limit, maxCases: $limit, maxShrinks: 100, timeoutMs: 2000},
    status: (.status | known(["passed","violation","inconclusive","sampled"])),
    cases: (.cases | number_or_null), maxCases: (.maxCases | number_or_null),
    checks: (.checks | number_or_null), maxShrinks: (.maxShrinks | number_or_null),
