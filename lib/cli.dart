@@ -20,20 +20,29 @@ export 'src/files.dart' show loadTrace, regressionFiles;
 final String throwbackUsage = ThrowbackCommandRunner(const {}).usage;
 
 /// Launch the selected project registration for scenario commands only.
-Future<int> runProject(List<String> arguments) => _run(arguments, null);
+Future<int> runProject(List<String> arguments) => _run(arguments, null, null);
 
 /// Run the CLI for the given trusted scenario registrations. Returns an exit
 /// code so the caller can finish its own cleanup before exiting.
+///
+/// By default, check and watch discover all saved traces. Supply
+/// [reviewedRegressions] to require exactly those project-relative paths
+/// (using forward slashes) and their corresponding [Trace.digest] values.
 Future<int> runThrowback(
   List<String> arguments,
-  Iterable<Scenario> scenarios,
-) => _run(arguments, scenarios);
+  Iterable<Scenario> scenarios, {
+  Map<String, String>? reviewedRegressions,
+}) => _run(arguments, scenarios, reviewedRegressions);
 
-Future<int> _run(List<String> arguments, Iterable<Scenario>? scenarios) async {
+Future<int> _run(
+  List<String> arguments,
+  Iterable<Scenario>? scenarios,
+  Map<String, String>? reviewedRegressions,
+) async {
   // Usage errors can occur before a command has been parsed.
   final machine = arguments.takeWhile((arg) => arg != '--').contains('--json');
   try {
-    return await _execute(arguments, scenarios, machine);
+    return await _execute(arguments, scenarios, machine, reviewedRegressions);
   } on Interrupted catch (signal) {
     return signal.exitCode;
   } on UsageException catch (error) {
@@ -80,6 +89,7 @@ Future<int> _execute(
   List<String> arguments,
   Iterable<Scenario>? scenarios,
   bool machine,
+  Map<String, String>? reviewedRegressions,
 ) async {
   final registry = <String, Scenario>{};
   for (final scenario in scenarios ?? const <Scenario>[]) {
@@ -88,7 +98,12 @@ Future<int> _execute(
     }
     registry[scenario.id] = scenario;
   }
-  final runner = ThrowbackCommandRunner(registry);
+  final runner = ThrowbackCommandRunner(
+    registry,
+    reviewedRegressions: reviewedRegressions == null
+        ? null
+        : Map.unmodifiable(reviewedRegressions),
+  );
   if (scenarios == null) {
     final path = runner.projectRunner(arguments);
     if (path != null) {

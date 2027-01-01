@@ -207,6 +207,25 @@ Preview shows both paths and the proposed test. Review the original inputs local
 
 To remove the case, delete both files. To replace it, preview and save under a new name, verify the new test and remove the old pair. For Flutter UI behavior, use the JSON directly in a [widget test](example/flutter/README.md).
 
+### Keep reviewed inputs fixed
+
+Tests generated with `--dart-test` compare the replay’s `traceDigest` with the one saved at review. Reformatting JSON or reordering object keys is fine. Changing a step, its position, the scenario, version or invariant changes the digest. The generated source contains the digest without the step values. Review the JSON itself before committing it.
+
+By default, `check` and `watch` discover the files currently in `test/regressions/`. To require the same files and inputs in every checkout, commit a `reviewedRegressions` map in your runner. Use project-relative paths with forward slashes. Copy each `traceDigest` from `save --json` or `check --json` after reviewing the fixture. This example requires the [late error](test/regressions/late-error.json) in this checkout.
+
+```dart
+exitCode = await runThrowback(
+  args,
+  [searchScenario(guard: true)],
+  reviewedRegressions: const {
+    'test/regressions/late-error.json':
+        'd2cf38a898d59758f3fe6ab7f407bf36aa4d94269483891bdccdee26f52c85a9',
+  },
+);
+```
+
+A missing, extra or replaced file prevents a pass. To renew a case, review the new JSON, regenerate any paired test with `save --dart-test` and update the committed map. To keep the same name, move the old pair aside first. Run `dart test` and `dart run throwback check` before committing. Regenerate older tests to add the digest check.
+
 ## Choose an example
 
 | What do you want to test? | Start here |

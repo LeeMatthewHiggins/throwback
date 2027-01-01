@@ -141,13 +141,25 @@ malformed reports as incomplete.
 - **Replay** reports `scenario`, `scenarioVersion`, `invariant`, `steps`
   and `checks`. A trace must be a regular file up to 1 MiB with at most
   4,096 steps. A single replay can cover a subset of required events.
-- **Save** reports `path`, `steps` and `replayStatus`. With `--dart-test`
+- **Save** reports `path`, `steps`, `traceDigest` and `replayStatus`. With `--dart-test`
   it also returns `testPath` and, on preview, `testSource`. The test replays
   one trace with the same project runner and timeout. Review inputs in the
   source file and omit `--apply` to cancel. A preview or write can succeed
   even when the replay found a violation.
 - **Check** reports a case count and per-file `results` for a completed
   run. A malformed file stops the command.
+
+Replay, save and completed check rows include `traceDigest`, the lowercase
+SHA-256 of the UTF-8 trace JSON encoded by Dart after recursively sorting
+object keys. It covers the rule and ordered inputs independently of the
+replay result. Newly generated tests require the reviewed digest.
+
+To [require an exact set](../README.md#keep-reviewed-inputs-fixed), pass
+`reviewedRegressions` to `runThrowback`. Both check and watch then require
+those paths and digests. A missing, extra or changed case makes the check
+inconclusive unless another replay establishes a violation. Omit the map
+to discover the current files. Test event markers alone do not verify file
+contents.
 
 [Versioned result examples](../doc/results.md) show each exploration outcome
 and the linked Dart and Flutter test reports. CLI reports identify the

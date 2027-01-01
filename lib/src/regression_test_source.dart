@@ -3,9 +3,11 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
-/// Only the CLI's validated name and trusted project entry point enter code.
+import 'trace.dart';
+
+/// Embed a digest of the reviewed trace without copying its input values.
 /// Encode the filename as a Dart string literal, including dollar signs.
-String regressionTestSource(String name, Duration timeout) {
+String regressionTestSource(String name, Duration timeout, Trace trace) {
   final root = Directory.current.resolveSymbolicLinksSync();
   final runner = File.fromUri(Platform.script).resolveSymbolicLinksSync();
   if (!p.isWithin(root, runner) || p.extension(runner) != '.dart') {
@@ -36,6 +38,11 @@ void main() {
     expect(report['status'], 'passed');
     expect(report['cases'], 1);
     expect(report['path'], 'test/regressions/$name.json');
+    expect(
+      report['traceDigest'],
+      '${trace.digest}',
+      reason: 'The replay input differs from the reviewed trace.',
+    );
   });
 }
 ''';
