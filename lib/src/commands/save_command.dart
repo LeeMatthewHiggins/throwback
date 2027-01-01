@@ -13,6 +13,12 @@ final class SaveCommand extends ThrowbackCommand {
     parser
       ..addOption('name', hide: hide, help: 'Filename without extension.')
       ..addFlag(
+        'dart-test',
+        hide: hide,
+        negatable: false,
+        help: 'Include a package:test file that replays this single case.',
+      )
+      ..addFlag(
         'apply',
         hide: hide,
         negatable: false,
@@ -27,7 +33,8 @@ final class SaveCommand extends ThrowbackCommand {
   String get description => 'Preview a regression or write it after review.';
 
   @override
-  String get argumentsUsage => '<trace.json> --name <case> [--apply]';
+  String get argumentsUsage =>
+      '<trace.json> --name <case> [--dart-test] [--apply]';
 
   @override
   Future<Report> execute() async {
@@ -38,7 +45,6 @@ final class SaveCommand extends ThrowbackCommand {
         scenario.invariant != trace.invariant) {
       throw const FormatException('Incompatible trace');
     }
-    final apply = optionsFor('apply').flag('apply');
     final name = optionsFor('name').option('name');
     if (name == null) {
       throw const FormatException('Specify --name for the regression');
@@ -50,11 +56,25 @@ final class SaveCommand extends ThrowbackCommand {
         'message': 'Cannot save an incomplete replay: ${result.message}',
       };
     }
-    final path = saveRegression(name, trace, apply: apply);
+    return _save(name, trace, result.status);
+  }
+
+  Report _save(String name, Trace trace, Status status) {
+    final apply = optionsFor('apply').flag('apply');
+    final saved = saveRegression(
+      name,
+      trace,
+      apply: apply,
+      dartTest: optionsFor('dart-test').flag('dart-test'),
+      timeout: timeout,
+    );
     return {
       'status': apply ? 'saved' : 'preview',
-      'replayStatus': result.status.name,
-      'path': path,
+      'replayStatus': status.name,
+      'path': saved.path,
+      'steps': trace.steps.length,
+      if (saved.testPath != null) 'testPath': saved.testPath,
+      if (!apply && saved.testSource != null) 'testSource': saved.testSource,
       'message':
           '${trace.scenario} · ${trace.steps.length} steps · '
           '${apply ? "saved" : "review the source first, then repeat with --apply"}',

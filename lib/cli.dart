@@ -151,4 +151,6 @@ void _writeText(Report report, int exit) {
   }
   if (report['command'] != null) output(report['command']);
   if (report['path'] != null) output(report['path']);
+  if (report['testPath'] != null) output(report['testPath']);
+  if (report['testSource'] != null) output(report['testSource']);
 }
