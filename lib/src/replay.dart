@@ -18,6 +18,7 @@ final class Scenario {
     this.recordSyntheticState = false,
     this.requiredCoverage = const {},
     this.cases,
+    this.verifyCases,
     this.samples,
     this.simplify,
   });
@@ -27,6 +28,11 @@ final class Scenario {
   final int version;
   final FutureOr<void> Function(Replay replay) run;
   final Iterable<List<Step>> Function()? cases;
+
+  /// Optional check of the actual results after exhausting [cases].
+  /// Returning false makes the campaign inconclusive unless a violation was found.
+  /// This check does not run for samples, reduction or individual replays.
+  final bool Function(List<ReplayResult> results)? verifyCases;
 
   /// Supply [samples] instead of [cases] to draw a bounded sample.
   /// Neither source is required for replay.

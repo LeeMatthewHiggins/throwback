@@ -67,6 +67,17 @@ void _validateBudget(int maxCases, Duration timeout) {
   if (maxCases < 1) throw ArgumentError.value(maxCases, 'maxCases');
 }
 
+String? _completionReason(Scenario scenario, List<ReplayResult> results) {
+  if (results.isEmpty) return 'No cases generated';
+  final verify = scenario.verifyCases;
+  if (scenario.samples == null &&
+      verify != null &&
+      !verify(List<ReplayResult>.unmodifiable(results))) {
+    return 'Completed cases failed verification';
+  }
+  return null;
+}
+
 /// Try at most [maxCases] cases. A finite list is read one item ahead to
 /// distinguish exhaustion from a sample. Seeded cases are always a sample.
 /// The generator must not block or perform I/O.
@@ -118,10 +129,10 @@ Future<Campaign> explore(
         return finish(false, result.message);
       }
     }
+    return finish(samples == null, _completionReason(scenario, results));
   } on Object catch (error) {
     return finish(false, 'Invalid generator output (${error.runtimeType})');
   }
-  return finish(samples == null, results.isEmpty ? 'No cases generated' : null);
 }
 
 final class Reduction {

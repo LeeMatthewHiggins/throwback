@@ -44,7 +44,9 @@ resolve the locked dependencies above and use Bash and jq.
 
 At 03:17 UTC daily and on manual runs, the [longer search](../tool/nightly.dart)
 tries all 120 response orders. The newest query succeeds. Each older query
-can succeed or fail, giving 16 outcome combinations per order. Both searches
+can succeed or fail, giving 16 outcome combinations per order. The nightly runner
+checks each completed history against that matrix. Repeating an order and
+outcome combination fails the gate even if the totals match. Both searches
 require full coverage of their declared cases. Each replay has two seconds.
 Reduction allows 100 attempts and ten seconds per failure category.
 
