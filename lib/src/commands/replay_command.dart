@@ -6,8 +6,15 @@ import 'throwback_command.dart';
 abstract base class TraceCommand extends ThrowbackCommand {
   TraceCommand(super.scenarios);
 
-  Future<Report> replayFile(String path) async {
+  Future<Report> replayFile(String path, {String? reviewedDigest}) async {
     final trace = loadTrace(path);
+    if (reviewedDigest != null && trace.digest != reviewedDigest) {
+      return {
+        'status': 'inconclusive',
+        'path': path,
+        'message': 'The input differs from the reviewed trace.',
+      };
+    }
     final result = await replay(
       lookup(trace.scenario),
       trace,
@@ -17,6 +24,7 @@ abstract base class TraceCommand extends ThrowbackCommand {
       ...result.toJson(),
       'cases': 1,
       'path': path,
+      'traceDigest': trace.digest,
       'timeoutMs': timeout.inMilliseconds,
       'message':
           '${trace.scenario} · ${result.category ?? result.message}'

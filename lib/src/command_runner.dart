@@ -13,8 +13,13 @@ import 'commands/watch_command.dart';
 /// The Very Good CLI command layout, with project-owned registrations.
 /// Commands return a report so text and JSON share the same exit policy.
 final class ThrowbackCommandRunner extends CommandRunner<Report> {
-  ThrowbackCommandRunner(Map<String, Scenario> scenarios)
-    : super('dart run throwback', 'Repeatable failures for Dart and Flutter.') {
+  ThrowbackCommandRunner(
+    Map<String, Scenario> scenarios, {
+    Map<String, String>? reviewedRegressions,
+  }) : super(
+         'dart run throwback',
+         'Repeatable failures for Dart and Flutter.',
+       ) {
     argParser
       ..addOption(
         'runner',
@@ -35,7 +40,7 @@ final class ThrowbackCommandRunner extends CommandRunner<Report> {
     addCommand(InstallSkillCommand());
     addCommand(ExploreCommand(scenarios));
     addCommand(ReplayCommand(scenarios));
-    addCommand(CheckCommand(scenarios));
+    addCommand(CheckCommand(scenarios, reviewedRegressions));
     addCommand(WatchCommand(scenarios));
     addCommand(SaveCommand(scenarios));
   }

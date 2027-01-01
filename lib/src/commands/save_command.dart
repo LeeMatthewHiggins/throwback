@@ -72,6 +72,7 @@ final class SaveCommand extends ThrowbackCommand {
       'status': apply ? 'saved' : 'preview',
       'replayStatus': status.name,
       'path': saved.path,
+      'traceDigest': trace.digest,
       'steps': trace.steps.length,
       if (saved.testPath != null) 'testPath': saved.testPath,
       if (!apply && saved.testSource != null) 'testSource': saved.testSource,

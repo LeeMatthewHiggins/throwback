@@ -105,7 +105,7 @@ File writeTrace(Directory dir, String file, Trace trace) =>
       'Use a short name with letters, digits, underscores or hyphens',
     );
   }
-  final source = dartTest ? regressionTestSource(name, timeout) : null;
+  final source = dartTest ? regressionTestSource(name, timeout, trace) : null;
   final root = _dir('test', 'regressions', create: apply);
   final path = p.join(root, '$name.json');
   final testPath = dartTest ? p.join(root, '${name}_test.dart') : null;

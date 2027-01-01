@@ -121,7 +121,12 @@ fix. Keep ordinary CI checks enabled.
    and no existing trace loader, include `--dart-test` to preview a test
    alongside the fixture. Review `testPath` and `testSource`. Repeat the
    chosen command with `--apply` to write the files. A successful save
-   alone does not establish a fix.
+   alone does not establish a fix. Generated tests require the reviewed
+   `traceDigest`. To lock the entire set across checkouts, commit a
+   `reviewedRegressions` map of project-relative paths to digests in
+   `runThrowback`. Without it, check and watch discover current files.
+   For an intentional change, review the new JSON before regenerating
+   its test and updating the map.
 4. Run `dart run throwback check --json` and the relevant Dart or Flutter
    tests. Make sure CI runs `check` or
    [loads the saved traces](https://github.com/LeeMatthewHiggins/throwback/blob/main/test/regression_test.dart).

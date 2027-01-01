@@ -3,7 +3,10 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
+import 'package:throwback/throwback.dart' show Trace;
 
+const _errorDigest =
+    'd2cf38a898d59758f3fe6ab7f407bf36aa4d94269483891bdccdee26f52c85a9';
 const _runner = r'tool/team $runner.dart';
 const _fixture = 'test/regressions/late_error.json';
 const _test = 'test/regressions/late_error_test.dart';
@@ -44,6 +47,76 @@ Future<ProcessResult> _dart(Directory root, List<String> args) =>
     Process.run(Platform.resolvedExecutable, args, workingDirectory: root.path);
 
 void main() {
+  test('the trace digest covers the rule and ordered inputs', () {
+    final trace = Trace.decode(
+      File('examples/stale-search.json').readAsStringSync(),
+    );
+    expect(trace.digest, _errorDigest);
+    for (final (key, value) in <(String, Object)>[
+      ('scenario', 'other'),
+      ('scenarioVersion', 2),
+      ('invariant', 'other'),
+      ('steps', trace.steps.reversed.toList()),
+    ]) {
+      final changed = Trace.decode(jsonEncode({...trace.toJson(), key: value}));
+      expect(changed.digest, isNot(_errorDigest), reason: key);
+    }
+  });
+
+  test(
+    'a reviewed suite checks the exact paths and digests in check and watch',
+    () async {
+      final root = await _package();
+      final runner = File(p.join(root.path, _runner));
+      final guarded = File('tool/throwback.dart').readAsStringSync();
+      void requireDigest(String digest) {
+        runner.writeAsStringSync(
+          guarded.replaceFirst(
+            '[searchScenario(guard: true)]',
+            "[searchScenario(guard: true)], reviewedRegressions: const {'$_fixture': '$digest'}",
+          ),
+        );
+      }
+
+      Future<void> check(int code, {bool watch = false}) async {
+        final run = await _dart(root, [
+          _runner,
+          if (watch) ...[
+            'watch',
+            'search.latest-result',
+            '--strict',
+            '--once',
+          ] else
+            'check',
+          '--json',
+        ]);
+        expect(run.exitCode, code, reason: '${run.stderr}\n${run.stdout}');
+        final report = jsonDecode(run.stdout as String) as Map<String, Object?>;
+        expect(report['status'], code == 0 ? 'passed' : 'inconclusive');
+        expect(run.stdout, isNot(contains('query')));
+      }
+
+      requireDigest(_errorDigest);
+      final target = File(p.join(root.path, _fixture));
+      target.parent.createSync(recursive: true);
+      File('examples/stale-search.json').copySync(target.path);
+      await check(0);
+      final extra = target.copySync(p.join(target.parent.path, 'extra.json'));
+      await check(2);
+      target.deleteSync();
+      await check(2);
+      extra.deleteSync();
+      File('examples/stale-success.json').copySync(target.path);
+      await check(2);
+      await check(2, watch: true);
+      runner.writeAsStringSync(guarded);
+      await check(0); // Default discovery still accepts the new passing input.
+      requireDigest(Trace.decode(target.readAsStringSync()).digest);
+      await check(0, watch: true);
+    },
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+
   test(
     'a reviewed test fails before the fix and passes after it',
     () async {
@@ -82,6 +155,8 @@ void main() {
       expect(preview['path'], p.normalize(_fixture));
       expect(preview['testPath'], p.normalize(_test));
       expect(preview['steps'], 4);
+      expect(preview['traceDigest'], _errorDigest);
+      expect(preview['testSource'], contains(_errorDigest));
       expect(preview['testSource'], contains('6000'));
       expect(
         preview['testSource'],
@@ -120,9 +195,35 @@ void main() {
       expect(failed.exitCode, isNot(0));
       expect(failed.stdout, contains('stale-error'));
       File('tool/throwback.dart').copySync(p.join(clean.path, _runner));
+      // Reformatting and changing the order of object keys leave inputs alone.
+      target.writeAsStringSync(
+        input.readAsStringSync().replaceFirst(
+          '"op": "search", "id": "A"',
+          '"id": "A", "op": "search"',
+        ),
+      );
       final passed = await _dart(clean, testArgs);
       expect(passed.exitCode, 0, reason: '${passed.stderr}\n${passed.stdout}');
       expect(passed.stdout, contains('late_error'));
+
+      File('examples/stale-success.json').copySync(target.path);
+      final replaced = await _dart(clean, testArgs);
+      expect(replaced.exitCode, isNot(0));
+      expect(replaced.stdout, contains('differs from the reviewed trace'));
+      expect(replaced.stdout, isNot(contains('query')));
+      target.deleteSync();
+      expect((await _dart(clean, testArgs)).exitCode, isNot(0));
+
+      // Review a replacement and regenerate the pair under the same name.
+      File(p.join(clean.path, _test)).deleteSync();
+      final renewed = await _dart(clean, [
+        ...args.take(2),
+        File('examples/stale-success.json').absolute.path,
+        ...args.skip(3),
+        '--apply',
+      ]);
+      expect(renewed.exitCode, 0, reason: renewed.stdout as String);
+      expect((await _dart(clean, testArgs)).exitCode, 0);
     },
     timeout: const Timeout(Duration(minutes: 2)),
   );

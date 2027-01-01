@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart';
+
 /// A data-only action. Each scenario validates its own operations and arguments.
 typedef Step = Map<String, Object?>;
 
@@ -54,6 +56,14 @@ List<Step> _copy(List<Object?> source) {
   return List.unmodifiable(steps);
 }
 
+Object? _canonical(Object? value) => switch (value) {
+  final Map<String, Object?> map => {
+    for (final key in map.keys.toList()..sort()) key: _canonical(map[key]),
+  },
+  final List<Object?> list => list.map(_canonical).toList(),
+  _ => value,
+};
+
 /// A fixed sequence of inputs, independent of the generator and test result.
 final class Trace {
   factory Trace({
@@ -105,6 +115,12 @@ final class Trace {
   final int scenarioVersion;
   final String invariant;
   final List<Step> steps;
+
+  /// SHA-256 of the UTF-8 trace JSON with recursively sorted object keys.
+  /// Includes the rule and ordered inputs, independent of the replay outcome.
+  late final String digest = sha256
+      .convert(utf8.encode(jsonEncode(_canonical(toJson()))))
+      .toString();
 
   Trace withSteps(List<Step> replacement) =>
       Trace._(scenario, scenarioVersion, invariant, replacement);
