@@ -18,7 +18,7 @@ Throwback explores the actions a test controls, reduces failing sequences and sa
 - Keep the ordinary tests green on each pull request. Confirm both the broken and fixed controls produce the expected outcomes.
 - The [CI workflow](../.github/workflows/ci.yml) repeats both suites in ten fresh processes with shuffled test order on scheduled and manual runs. Require consistent results on both operating systems.
 - Before a release, review the trace limits and diagnostics. Verify that only reviewed inputs reach version control and that real network calls, native callbacks and uncontrolled scheduling are clearly out of scope.
-- Further work includes longer exploration runs, CI artifact retention, versioned report schemas and more detailed integration with test runner events. The current CLI keeps artifacts on the local machine.
+- [Nightly exploration](development.md#search-checks-in-ci) covers 1,920 five-request cases. Review the [versioned results and test events](results.md) if a run fails.
 
 ## Where Dallow fits
 
@@ -39,6 +39,5 @@ The [comparison with Blood](blood.md) shows where the preview achieves its goals
 ## After the preview
 
 - [Watch mode](https://github.com/LeeMatthewHiggins/throwback/issues/27) could rerun previous failures first after an edit.
-- [Longer scheduled searches](https://github.com/LeeMatthewHiggins/throwback/issues/22) need explicit budgets and a policy for retaining synthetic traces.
 - Explore how to generate legal action sequences from constraints. Today the author must encode those rules.
 - Collect independent [clean-checkout feedback](https://github.com/LeeMatthewHiggins/throwback/issues/24) from another developer.

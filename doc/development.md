@@ -28,6 +28,41 @@ If `very_good` is on your PATH, you can use it in place of
 `flutter test --no-pub` directly on macOS. Scheduled and manual runs
 repeat the search tests with ten shuffled seeds on both platforms.
 
+## Search checks in CI
+
+Every PR runs the ordinary Dart and Flutter tests independently on Linux and
+macOS. Each Dart job replays saved regressions with `dart run throwback check`
+and runs the [search checks](../tool/ci_search.sh). To repeat them locally,
+resolve the locked dependencies above and use Bash and jq.
+
+| Command | Expected result | CI step limit |
+| --- | --- | --- |
+| `bash tool/ci_search.sh smoke` | All four two-request cases pass. Exit 0. | 2 minutes |
+| `bash tool/ci_search.sh broken` | Both stale replies violate the rule and reproduce in new processes. Exit 1. | 2 minutes for both controls |
+| `bash tool/ci_search.sh incomplete` | Two cases miss the required late reply. Exit 2. | Shared with the broken control |
+| `bash tool/ci_search.sh nightly` | All 1,920 five-request cases pass. Exit 0. | 3 minutes |
+
+At 03:17 UTC daily and on manual runs, the [longer search](../tool/nightly.dart)
+tries all 120 response orders. The newest query succeeds. Each older query
+can succeed or fail, giving 16 outcome combinations per order. Both searches
+require full coverage of their declared cases. Each replay has two seconds.
+Reduction allows 100 attempts and ten seconds per failure category.
+
+### Reproduce a CI failure
+
+For seven days after a failed smoke or nightly search, look for the
+`search-<os>-<attempt>` artifact on the workflow run. Extract it separately
+and copy the `failure-*` directories into `.dart_tool/throwback/` in a fresh
+checkout of that revision. Review the commands in `result.json` before
+running them from the project root.
+
+CI keeps the synthetic original and only confirmed reductions. When a
+reduction cannot reproduce, the command points to the original. The report
+omits observed application state and diagnostic text. An inconclusive run
+can have a report without a failing trace. A crashed process or cancelled
+job may leave no report. Expected control failures stay on the runner.
+Use synthetic inputs only. Trace values are copied unchanged.
+
 ## Extend the CLI
 
 We started from `very_good create dart_cli throwback --publishable`.
