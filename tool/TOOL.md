@@ -13,6 +13,11 @@ Help and skill installation work without an entry point.
 See the [skill](../skills/throwback/SKILL.md) for scenario design and
 [registration](../README.md#use-it-in-another-project) for a minimal project.
 
+These examples use the checkout. For [0.0.3](https://github.com/LeeMatthewHiggins/throwback/blob/v0.0.3/README.md),
+use the linked release guide. The `watch` command, `save --dart-test`
+and `--runner` require a newer version. Check the local CLI’s `--help`
+and `save --help` first. Put `--runner` before the command.
+
 ## Commands
 
 | Command | What it does |
@@ -36,7 +41,7 @@ Try these examples in the Throwback checkout after `dart pub get`. They
 use the guarded search controller and leave the regression suite unchanged.
 
 ```sh
-dart run throwback explore search.latest-result --runner tool/throwback.dart --max-cases 4 --max-shrinks 50 --timeout-ms 5000 --strict --json
+dart run throwback explore search.latest-result --max-cases 4 --max-shrinks 50 --timeout-ms 5000 --strict --json
 dart run throwback replay examples/stale-search.json --json
 dart run throwback save examples/stale-success.json --name preview-late-success --dart-test --json
 dart run throwback check --json
