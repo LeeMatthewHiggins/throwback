@@ -81,10 +81,12 @@ If the shorter trace fails to reproduce, the CLI recommends the original. You de
 
 ## Try it in this checkout
 
-Run these commands from the root of the Throwback repository.
+Use Dart 3.11 or later. The [clean-checkout trial](doc/quickstart-trial.md)
+used Dart 3.12.2 and Flutter 3.44.4. Only the widget tests need Flutter.
+Run these commands from the root of a fresh Throwback clone.
 
 ```sh
-dart pub get
+dart pub get --enforce-lockfile
 dart run examples/stale_search.dart
 dart run throwback explore search.latest-result
 dart run throwback check
@@ -123,7 +125,9 @@ dart run throwback --runner examples/buggy.dart replay examples/stale-search.jso
 dart run throwback replay examples/stale-search.json
 ```
 
-The first command reports `stale-error` at step 4 and exits 1. The second passes with the same trace. Try [the stale success](examples/stale-success.json) for the other failure, or [replay both in Flutter](example/flutter/README.md).
+The first command reports `stale-error` at step 4 and exits 1. The second passes with the same trace. Repeat the pair with [the late success](examples/stale-success.json) for `stale-success`.
+You can also use each recommended trace path printed by exploration.
+An incomplete search or a passing sample leaves other orders untested.
 
 ### Choose a test runner
 
@@ -135,7 +139,7 @@ the guarded one.
 
 ```sh
 dart test test/search_test.dart
-(cd example/flutter && flutter pub get && flutter test --no-pub test/stale_search_test.dart)
+(cd example/flutter && flutter pub get --enforce-lockfile && flutter test --no-pub test/stale_search_test.dart)
 ```
 
 ### Keep a regression

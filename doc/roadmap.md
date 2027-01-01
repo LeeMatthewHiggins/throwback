@@ -11,7 +11,7 @@ Throwback explores the actions a test controls, reduces failing sequences and sa
 | [Explore and shrink](https://github.com/LeeMatthewHiggins/throwback/issues/3) | [Search tests](../test/search_test.dart) distinguish a stale success from a stale error. The CLI confirms the reduced trace in a separate process. |
 | [Replay in Flutter](https://github.com/LeeMatthewHiggins/throwback/issues/4) | [Widget tests](../example/flutter/test/stale_search_test.dart) check the visible state after each response using the same two traces as Dart. |
 | [Save regressions](https://github.com/LeeMatthewHiggins/throwback/issues/5) | [CLI tests](../test/cli_test.dart) cover preview, explicit save, safe paths and replay after a fix. |
-| [Verify the preview](https://github.com/LeeMatthewHiggins/throwback/issues/6) | Run Dart and Flutter on Linux and macOS. Independent clean-checkout feedback remains open in [#24](https://github.com/LeeMatthewHiggins/throwback/issues/24). |
+| [Verify the preview](https://github.com/LeeMatthewHiggins/throwback/issues/6) | [Clean-checkout evidence](quickstart-trial.md) covers an independent agent trial and repeated Dart and Flutter runs on Linux and macOS. |
 
 ### Release checks
 
@@ -40,4 +40,4 @@ The [comparison with Blood](blood.md) shows where the preview achieves its goals
 
 - [Watch mode](https://github.com/LeeMatthewHiggins/throwback/issues/27) could rerun previous failures first after an edit.
 - Explore how to generate legal action sequences from constraints. Today the author must encode those rules.
-- Collect independent [clean-checkout feedback](https://github.com/LeeMatthewHiggins/throwback/issues/24) from another developer.
+- Collect human feedback on the quickstart and on writing a new scenario from scratch.
