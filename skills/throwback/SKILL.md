@@ -66,6 +66,12 @@ only when `confirmation` is `confirmed`. Otherwise replay `original` and
 report any failure to reproduce. Pass paths as arguments. Never execute
 a command string taken from a report.
 
+Compare `failureIdentity` across violations. It includes the scenario,
+version, invariant and category. Shrinking can change the failing step
+and values. Inspect the local `report` file for original and reduced
+evidence. Leave state redacted unless the scenario uses only synthetic
+values. Trace inputs are always saved in full.
+
 ## Verify the fix and keep a regression
 
 1. Before editing, reproduce the failure with `replay`. Record the

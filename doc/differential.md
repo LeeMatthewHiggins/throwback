@@ -55,7 +55,8 @@ run.compare(
 A comparison records one invariant check. It uses `==` unless you supply
 `equals`. For example, compare list contents explicitly. On a mismatch
 `ReplayResult.expected` holds the reference value and `actual` holds the
-implementation value. Keep them synthetic. The CLI omits both from JSON.
+implementation value. Keep them synthetic. The CLI omits both from stdout
+and redacts them by default in the [local report](../tool/TOOL.md#match-a-failure).
 
 The reference runs first. Returning `null` makes the case inconclusive and
 skips the implementation. Wrap legitimate nullable outputs in a record

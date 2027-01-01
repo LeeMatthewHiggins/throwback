@@ -77,7 +77,7 @@ A missing entry point exits 64 with a message on stderr, even with
   `exhausted`, `violations` and `failures`. A finite run can pass only
   within its declared cases. Seeded runs always sample. A violation
   takes precedence over missing coverage.
-- **Failures** include `category`, `original`, `reduced` and `confirmation`.
+- **Failures** include `category`, `original`, `reduced`, `report` and `confirmation`.
   The `step` field is absent if the rule failed before the first action.
   Each category gets a directory under
   `.dart_tool/throwback/` with both traces and `report.json`. Replay
@@ -90,3 +90,24 @@ A missing entry point exits 64 with a message on stderr, even with
   succeed even when the replay found a violation.
 - **Check** reports a case count and per-file `results` for a completed
   run. A malformed file stops the command.
+
+### Match a failure
+
+Only violations have a `failureIdentity`. Compare its `scenario`,
+`scenarioVersion`, `invariant` and `category`. A changed payload, step
+number or stack line can still reproduce the same failure. A worker
+crash, timeout or setup exception cannot confirm a reduction.
+
+Each exploration failure's `report` path points to `report.json`. It
+records the Dart version, Flutter version from pub’s package configuration
+and Git HEAD revision, with `null` for unavailable metadata. It includes
+the case count, exhaustion, limits, reduction attempts and seed when used.
+The `evidence.original` and `evidence.reduced` entries each give the first
+failing `step` (one-based, or `null` before the first action).
+
+State is redacted by default. For synthetic data only, set
+`recordSyntheticState: true` on the scenario to save `expected` and
+`actual` locally. Both must be null, booleans, finite numbers or strings
+up to 256 UTF-16 code units. Otherwise the pair stays redacted. These
+observations stay out of stdout and the replay traces. Use public labels
+for IDs and categories and review concrete input values before sharing.

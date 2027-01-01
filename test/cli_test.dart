@@ -3,8 +3,50 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
+import 'package:throwback/throwback.dart';
 
 typedef _Json = Map<String, Object?>;
+
+_Json _readReport(Directory root, _Json row) {
+  final file = File(p.join(root.path, row['report'] as String));
+  final data = file.readAsStringSync();
+  expect(() => Trace.decode(data), throwsFormatException);
+  return jsonDecode(data) as _Json;
+}
+
+void _checkSearchEvidence(Directory root, _Json row) {
+  final report = _readReport(root, row);
+  expect(row, isNot(contains('evidence')));
+  expect(report['failureIdentity'], {
+    'scenario': 'search.latest-result',
+    'scenarioVersion': 1,
+    'invariant': 'latest-success-remains-visible',
+    'category': row['category'],
+  });
+  expect(report['runner'], 'dart');
+  expect(report['dart'], Platform.version.split(' ').first);
+  expect(report['flutter'], '3.44.4');
+  expect(report, contains('revision'));
+  expect(report['cases'], 4);
+  expect(report['maxCases'], 100);
+  expect(report['maxShrinks'], 100);
+  expect(report['timeoutMs'], 5000);
+  expect(report['shrinkBudgetMs'], 10000);
+  expect(report['exhausted'], isTrue);
+  final evidence = report['evidence']! as _Json;
+  for (final name in ['original', 'reduced']) {
+    final file = File(p.join(root.path, row[name] as String));
+    final trace = Trace.decode(file.readAsStringSync());
+    expect(evidence[name], {
+      'step': 4,
+      'redacted': false,
+      'expected': trace.steps[1]['query'],
+      'actual': row['category'] == 'stale-error'
+          ? 'error'
+          : trace.steps[0]['query'],
+    });
+  }
+}
 
 void main() {
   late Directory root;
@@ -120,7 +162,13 @@ void main() {
   test(
     'exploration confirms each category separately outside the runner',
     () async {
+      final config = File(
+        p.join(root.path, '.dart_tool', 'package_config.json'),
+      );
+      config.createSync(recursive: true);
+      config.writeAsStringSync('{"flutterVersion":"3.44.4","extra":"private"}');
       final report = await cli(['explore', scenario], broken: true, code: 1);
+      expect(jsonEncode(report), isNot(contains('private')));
       expect(report['status'], 'violation');
       expect(report['cases'], 4);
       expect(report['checks'], 6);
@@ -140,14 +188,30 @@ void main() {
           File(p.join(root.path, row['original'] as String)).existsSync(),
           isTrue,
         );
-        expect(
-          File(p.join(root.path, p.dirname(path), 'report.json')).existsSync(),
-          isTrue,
-        );
+        expect(row['report'], p.join(p.dirname(path), 'report.json'));
+        _checkSearchEvidence(root, row);
         expect((await cli(['replay', path]))['status'], 'passed');
       }
     },
   );
+
+  test('a worker crash keeps the original and redacts both states', () async {
+    final report = await cli(
+      ['explore', 'counter'],
+      entry: File('test/fixtures/crashing_worker.dart').absolute.path,
+      code: 1,
+    );
+    final row = (report['failures'] as List<Object?>).single! as _Json;
+    expect(row['confirmation'], 'inconclusive');
+    expect(row['command'], contains(row['original']));
+    final saved = _readReport(root, row);
+    expect(saved['flutter'], isNull);
+    expect(saved['evidence'], {
+      'original': {'step': 2, 'redacted': true},
+      'reduced': {'step': 1, 'redacted': true},
+    });
+    expect(jsonEncode([report, saved]), isNot(contains('private')));
+  });
 
   test('two early replies cannot satisfy the late-reply requirement', () async {
     final report = await cli(

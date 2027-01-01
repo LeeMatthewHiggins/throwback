@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'replay.dart';
 import 'trace.dart';
 
+const defaultShrinkBudget = Duration(seconds: 10);
+
 /// Exhaustion applies only to the caller's finite iterable.
 enum Outcome { passed, sampled, violation, inconclusive }
 
@@ -193,7 +195,7 @@ Future<Reduction> shrink(
   Scenario scenario,
   ReplayResult failure, {
   int maxAttempts = 100,
-  Duration budget = const Duration(seconds: 10),
+  Duration budget = defaultShrinkBudget,
   Duration timeout = defaultTimeout,
 }) async {
   _validateReduction(scenario, failure, maxAttempts, budget, timeout);
