@@ -200,7 +200,7 @@ final class Replay {
   Never violate(String category, {Object? expected, Object? actual}) {
     if (category.trim().isEmpty) invalid('A failure category is required');
     if (_consumed < _trace.steps.length && !_allowFailurePrefix) {
-      _stopped = _unconsumed();
+      _stopped ??= _unconsumed();
       throw const _Stop();
     }
     _stopped ??= ReplayResult._(
