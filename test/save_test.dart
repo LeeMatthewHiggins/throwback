@@ -83,6 +83,10 @@ void main() {
       expect(preview['testPath'], p.normalize(_test));
       expect(preview['steps'], 4);
       expect(preview['testSource'], contains('6000'));
+      expect(
+        preview['testSource'],
+        contains("expect(report['path'], '$_fixture')"),
+      );
       expect(preview['replayStatus'], 'violation');
       expect(jsonEncode(preview), isNot(contains('query')));
       expect(fixture.parent.existsSync(), isFalse);

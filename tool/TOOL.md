@@ -20,6 +20,7 @@ See the [skill](../skills/throwback/SKILL.md) for scenario design and
 | `explore <scenario>` | Run generated cases and reduce the first violation per category. |
 | `replay <file>` | Run one trace with its registered scenario, version and invariant. |
 | `save <file> --name <case> [--dart-test]` | Preview a fixture and optional test. Add `--apply` to write the files. |
+| `watch <scenario>` | Replay previous failures, check every regression and explore one scenario after each edit. |
 | `check` | Replay the JSON files directly under `test/regressions/` in filename order. An empty set is inconclusive. |
 | `install-skill` | Install the bundled agent skill in `.agents/skills/throwback/SKILL.md` under the current directory. |
 
@@ -39,6 +40,7 @@ dart run throwback explore search.latest-result --runner tool/throwback.dart --m
 dart run throwback replay examples/stale-search.json --json
 dart run throwback save examples/stale-success.json --name preview-late-success --dart-test --json
 dart run throwback check --json
+dart run throwback watch search.latest-result --first examples/stale-search.json --strict --once --json
 ```
 
 Switch to the deliberately broken registration with the same trace.
@@ -61,14 +63,43 @@ For the same traces under the standard test runners, use
 | `--json` | All | Emit one report on stdout. Keep stderr separate. |
 | `--runner` | Scenarios | Trusted project-relative `.dart` registration, default `tool/throwback.dart`. Absolute paths, parent traversal and symlinks outside the project are rejected. |
 | `--timeout-ms` | Scenarios | Asynchronous timeout per case, default 5000. It cannot stop synchronous loops or cancel external work. |
-| `--strict` | Explore | Require a check in every case and reject partial exploration. |
-| `--max-cases` | Explore | Case limit, default 100. |
-| `--max-shrinks` | Explore | Reduction attempts per category, default 100. Use 0 to skip attempts. |
+| `--first` | Watch | Replay a saved file first on each cycle. Repeat the flag for more paths. |
+| `--once` | Watch | Exit after one cycle. Required with `--json`. |
+| `--strict` | Explore, watch | Require a check in every case and reject partial exploration. |
+| `--max-cases` | Explore, watch | Case limit, default 100. |
+| `--max-shrinks` | Explore, watch | Reduction attempts per category, default 100. Use 0 to skip attempts. |
 | `--name` | Save | Required basename without extension. Start with a letter or digit and use up to 80 ASCII letters, digits, underscores or hyphens. |
 | `--dart-test` | Save | Include `test/regressions/<case>_test.dart` for `dart test`. Requires `package:test` and a project-local Dart runner. |
 | `--apply` | Save | Write `test/regressions/<case>.json` and any requested test. Refuse existing destinations. |
 | `--global` | Install-skill | Use your home directory as the base for `.agents/skills/`. |
 | `--force` | Install-skill | Replace an edited skill file. Symlinks and directories are never replaced. |
+
+## Watch mode
+
+Omit `--once --json` from the watch example for continuous feedback.
+Every cycle starts with any `--first` paths and the last cycle’s failing
+regressions and exploration traces. A confirmed reduction takes priority
+over its original. Watch always follows up with the full `check` and
+the named scenario’s bounded `explore`. Each stage starts a fresh Dart
+process using the selected registration. Run your ordinary Dart or
+Flutter tests separately.
+
+Watch polls local file metadata every 150 ms. It follows Dart files
+in the project, `pubspec.yaml`, `pubspec.lock`, the registration,
+`test/regressions/` and priority traces. It skips hidden directories,
+`build/`, `node_modules/` and linked directories during traversal.
+For other inputs or dependencies outside the project, restart watch.
+An edit cancels obsolete work and starts another cycle after 200 ms
+without changes. Restore a deleted required regression or restart
+watch to accept a smaller suite. Ctrl+C interrupts the run.
+
+An edit during `--once` makes the result inconclusive. A stable
+one-cycle report includes ordered `stages`, total `elapsedMs` and
+`firstFailureMs` when a stage reports a violation. Timing starts at
+the last detected edit (including debounce) or the first cycle’s start,
+and includes child process startup. A stage pass only covers that stage.
+Treat only a completed cycle as current. Use `--strict` for finite
+exploration and rerun required checks in CI without watch or Dallow.
 
 ## Read a report
 

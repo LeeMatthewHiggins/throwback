@@ -16,6 +16,7 @@ Future<int> runDartChild(
   List<String> arguments, {
   BytesBuilder? output,
   Duration? timeout,
+  Stream<ProcessSignal>? cancellation,
 }) async {
   Process? started;
   ProcessSignal? interrupted;
@@ -26,8 +27,15 @@ Future<int> runDartChild(
     final child = started;
     if (child == null) return;
     child.kill(signal);
-    // Let the registration reap its own confirmation worker first.
-    final grace = Duration(seconds: output == null ? 3 : 1);
+    // The launcher gives watch time to stop a registration, which gives
+    // the registration time to stop its own replay worker.
+    final grace = Duration(
+      seconds: output == null
+          ? 3
+          : timeout == null
+          ? 2
+          : 1,
+    );
     force ??= Timer(grace, () => child.kill(ProcessSignal.sigkill));
   }
 
@@ -35,7 +43,12 @@ Future<int> runDartChild(
     ProcessSignal.sigint,
     if (!Platform.isWindows) ProcessSignal.sigterm,
   ];
-  final listeners = [for (final signal in signals) signal.watch().listen(stop)];
+  final listeners = [
+    if (cancellation != null)
+      cancellation.listen(stop)
+    else
+      for (final signal in signals) signal.watch().listen(stop),
+  ];
   try {
     final child = await Process.start(
       Platform.resolvedExecutable,

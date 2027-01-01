@@ -35,6 +35,7 @@ void main() {
     expect(report['exitCode'], 0);
     expect(report['status'], 'passed');
     expect(report['cases'], 1);
+    expect(report['path'], 'test/regressions/$name.json');
   });
 }
 ''';

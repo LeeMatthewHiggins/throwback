@@ -86,6 +86,20 @@ and values. Inspect the local `report` file for original and reduced
 evidence. Leave state redacted unless the scenario uses only synthetic
 values. Trace inputs are always saved in full.
 
+## Rerun during edits
+
+To replay the selected trace first, check every saved regression and
+explore a finite scenario in a single cycle, run the following command.
+
+```sh
+dart run throwback watch search.latest-result --first examples/stale-search.json --strict --once --json
+```
+
+Inspect the ordered `stages` and final status. For interactive use,
+omit `--once --json` to watch edits. Watch prioritizes failures from
+the previous cycle and cancels outdated runs. A pending, interrupted
+or sampled cycle cannot verify a fix. Keep ordinary CI checks enabled.
+
 ## Verify the fix and keep a regression
 
 1. Before editing, reproduce the failure with `replay`. Record the
